@@ -16,3 +16,4 @@ tests-Add-a-new-test-for-vfs301.patch
 udev-rules-Add-unsupported-devices-from-wiki-page-to-rule.patch
 udev-rules-Regenerate-from-wiki-to-include-VFS495.patch
 list-udev-rules-Remove-Wrongly-added-well-known-USB-contr.patch
+synaptics-add-identify-function.patch

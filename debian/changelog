@@ -1,4 +1,4 @@
-libfprint (1:1.90.2+tod1-0ubuntu1~20.04.3) UNRELEASED; urgency=medium
+libfprint (1:1.90.2+tod1-0ubuntu1~20.04.3) focal; urgency=medium
 
   * debian/patches (upstream cherry-picks):
     - Properly handle aes3k devices, resubmitting commands.
@@ -9,7 +9,7 @@ libfprint (1:1.90.2+tod1-0ubuntu1~20.04.3) UNRELEASED; urgency=medium
     - Add identification support to synaptics driver.
       It allows to unlock / log-in with any finger. (LP: #1905600)
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Wed, 25 Nov 2020 19:15:34 +0100
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 30 Nov 2020 21:18:42 +0100
 
 libfprint (1:1.90.2+tod1-0ubuntu1~20.04.2) focal; urgency=medium
 

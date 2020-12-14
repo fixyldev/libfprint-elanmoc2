@@ -16,3 +16,9 @@ synaptics-add-identify-function.patch
 image-device-Delay-task-completion-until-device-is-deacti.patch
 synaptics-add-support-to-sensor-PID-0xC9.patch
 synaptics-add-support-PID-0xE7.patch
+fp-print-Return-NULL-on-error.patch
+fp-print-Don-t-deference-the-passed-error-use-g_set_error.patch
+test-fpi-device-Add-function-to-create-fake-FpPrint-s-and.patch
+test-fpi-device-Do-deep-comparison-of-gallery.patch
+print-Return-sunk-reference-from-deserialize-function.patch
+device-Fix-memory-management-of-gallery-passed-to-identif.patch

@@ -15,8 +15,14 @@ udev-rules-Add-unsupported-devices-from-wiki-page-to-rule.patch
 udev-rules-Regenerate-from-wiki-to-include-VFS495.patch
 list-udev-rules-Remove-Wrongly-added-well-known-USB-contr.patch
 synaptics-add-identify-function.patch
-image-device-Delay-task-completion-until-device-is-deacti.patch
 synaptics-add-support-to-sensor-PID-0xC9.patch
 synaptics-add-support-PID-0xE7.patch
+image-device-Delay-task-completion-until-device-is-deacti.patch
+fp-print-Return-NULL-on-error.patch
+fp-print-Don-t-deference-the-passed-error-use-g_set_error.patch
+test-fpi-device-Add-function-to-create-fake-FpPrint-s-and.patch
+print-Return-sunk-reference-from-deserialize-function.patch
+test-fpi-device-Do-deep-comparison-of-gallery.patch
+device-Fix-memory-management-of-gallery-passed-to-identif.patch
 # Debian specifics
 udev-rules-creation-add-Debian-specifics.patch

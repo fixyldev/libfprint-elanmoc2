@@ -13,16 +13,11 @@ we wait for the finger to be removed before deactivating the device.
 Bug-Ubuntu: https://bugs.launchpad.net/ubuntu/+source/libfprint/+bug/1897613
 Origin: https://gitlab.freedesktop.org/libfprint/libfprint/-/commit/52b2d1088
 ---
- libfprint/drivers/vfs5011_proto.h.uncrustify |   0
- libfprint/fp-image-device-private.h          |   8 +-
- libfprint/fp-image-device.c                  |  84 +-------------
- libfprint/fpi-image-device.c                 | 163 ++++++++++++++++-----------
- 4 files changed, 106 insertions(+), 149 deletions(-)
- create mode 100644 libfprint/drivers/vfs5011_proto.h.uncrustify
+ libfprint/fp-image-device-private.h |   8 +-
+ libfprint/fp-image-device.c         |  84 ++-----------------
+ libfprint/fpi-image-device.c        | 162 +++++++++++++++++++++---------------
+ 3 files changed, 106 insertions(+), 148 deletions(-)
 
-diff --git a/libfprint/drivers/vfs5011_proto.h.uncrustify b/libfprint/drivers/vfs5011_proto.h.uncrustify
-new file mode 100644
-index 0000000..e69de29
 diff --git a/libfprint/fp-image-device-private.h b/libfprint/fp-image-device-private.h
 index 07a0347..c72a370 100644
 --- a/libfprint/fp-image-device-private.h
@@ -168,7 +163,7 @@ index cc5fa4c..9390629 100644
    G_OBJECT_CLASS (fp_image_device_parent_class)->finalize (object);
  }
 diff --git a/libfprint/fpi-image-device.c b/libfprint/fpi-image-device.c
-index 0cef485..80f7621 100644
+index 1f00ccc..fe5a345 100644
 --- a/libfprint/fpi-image-device.c
 +++ b/libfprint/fpi-image-device.c
 @@ -56,10 +56,6 @@ fpi_image_device_activate (FpImageDevice *self)
@@ -182,7 +177,7 @@ index 0cef485..80f7621 100644
    fp_dbg ("Activating image device\n");
    cls->activate (self);
  }
-@@ -100,10 +96,6 @@ fp_image_device_change_state (FpImageDevice *self, FpiImageDeviceState state)
+@@ -98,10 +94,6 @@ fp_image_device_change_state (FpImageDevice *self, FpiImageDeviceState state)
    /* Cannot change to inactive using this function. */
    g_assert (state != FPI_IMAGE_DEVICE_STATE_INACTIVE);
  
@@ -190,10 +185,10 @@ index 0cef485..80f7621 100644
 -   * next operation. */
 -  g_clear_handle_id (&priv->pending_activation_timeout_id, g_source_remove);
 -
-   prev_state_str = g_enum_to_string (FPI_TYPE_IMAGE_DEVICE_STATE, priv->state);
-   state_str = g_enum_to_string (FPI_TYPE_IMAGE_DEVICE_STATE, state);
-   fp_dbg ("Image device internal state change from %s to %s\n",
-@@ -119,15 +111,75 @@ fp_image_device_enroll_maybe_await_finger_on (FpImageDevice *self)
+   fp_dbg ("Image device internal state change from %d to %d\n", priv->state, state);
+ 
+   priv->state = state;
+@@ -114,14 +106,75 @@ fp_image_device_enroll_maybe_await_finger_on (FpImageDevice *self)
  {
    FpImageDevicePrivate *priv = fp_image_device_get_instance_private (self);
  
@@ -268,13 +263,12 @@ index 0cef485..80f7621 100644
      }
    else
      {
--      fp_dbg ("Awaiting finger on");
 -      priv->enroll_await_on_pending = TRUE;
 +      g_assert_not_reached ();
      }
  }
  
-@@ -143,13 +195,15 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
+@@ -137,13 +190,15 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
    FpiDeviceAction action;
  
    /* Note: We rely on the device to not disappear during an operation. */
@@ -291,7 +285,7 @@ index 0cef485..80f7621 100644
            fpi_image_device_deactivate (self);
            return;
          }
-@@ -161,13 +215,12 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
+@@ -155,13 +210,12 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
        error = fpi_device_retry_new_msg (FP_DEVICE_RETRY_GENERAL, "Minutiae detection failed, please retry");
      }
  
@@ -307,7 +301,7 @@ index 0cef485..80f7621 100644
        return;
      }
  
-@@ -181,7 +234,8 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
+@@ -175,7 +229,8 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
  
            if (error->domain != FP_DEVICE_RETRY)
              {
@@ -317,7 +311,7 @@ index 0cef485..80f7621 100644
                fpi_image_device_deactivate (self);
                return;
              }
-@@ -205,7 +259,7 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
+@@ -199,7 +254,7 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
        /* Start another scan or deactivate. */
        if (priv->enroll_stage == IMG_ENROLL_STAGES)
          {
@@ -326,7 +320,7 @@ index 0cef485..80f7621 100644
            fpi_image_device_deactivate (self);
          }
        else
-@@ -226,8 +280,8 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
+@@ -220,8 +275,8 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
  
        if (!error || error->domain == FP_DEVICE_RETRY)
          fpi_device_verify_report (device, result, g_steal_pointer (&print), g_steal_pointer (&error));
@@ -337,7 +331,7 @@ index 0cef485..80f7621 100644
      }
    else if (action == FPI_DEVICE_ACTION_IDENTIFY)
      {
-@@ -249,8 +303,8 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
+@@ -243,8 +298,8 @@ fpi_image_device_minutiae_detected (GObject *source_object, GAsyncResult *res, g
  
        if (!error || error->domain == FP_DEVICE_RETRY)
          fpi_device_identify_report (device, result, g_steal_pointer (&print), g_steal_pointer (&error));
@@ -348,7 +342,7 @@ index 0cef485..80f7621 100644
      }
    else
      {
-@@ -323,24 +377,18 @@ fpi_image_device_report_finger_status (FpImageDevice *self,
+@@ -317,24 +372,18 @@ fpi_image_device_report_finger_status (FpImageDevice *self,
  
    g_debug ("Image device reported finger status: %s", present ? "on" : "off");
  
@@ -378,7 +372,7 @@ index 0cef485..80f7621 100644
         */
        if (action != FPI_DEVICE_ACTION_ENROLL)
          fpi_image_device_deactivate (self);
-@@ -378,16 +426,18 @@ fpi_image_device_image_captured (FpImageDevice *self, FpImage *image)
+@@ -372,16 +421,18 @@ fpi_image_device_image_captured (FpImageDevice *self, FpImage *image)
                      action == FPI_DEVICE_ACTION_IDENTIFY ||
                      action == FPI_DEVICE_ACTION_CAPTURE);
  
@@ -399,7 +393,7 @@ index 0cef485..80f7621 100644
  }
  
  /**
-@@ -423,36 +473,33 @@ fpi_image_device_retry_scan (FpImageDevice *self, FpDeviceRetry retry)
+@@ -417,36 +468,33 @@ fpi_image_device_retry_scan (FpImageDevice *self, FpDeviceRetry retry)
        g_debug ("Reporting retry during enroll");
        fpi_device_enroll_progress (FP_DEVICE (self), priv->enroll_stage, NULL, error);
  
@@ -442,7 +436,7 @@ index 0cef485..80f7621 100644
      }
  }
  
-@@ -512,9 +559,9 @@ fpi_image_device_session_error (FpImageDevice *self, GError *error)
+@@ -506,9 +554,9 @@ fpi_image_device_session_error (FpImageDevice *self, GError *error)
      g_warning ("Driver should report retries using fpi_image_device_retry_scan!");
  
    priv->cancelling = TRUE;
@@ -453,7 +447,7 @@ index 0cef485..80f7621 100644
  }
  
  /**
-@@ -565,8 +612,6 @@ void
+@@ -559,8 +607,6 @@ void
  fpi_image_device_deactivate_complete (FpImageDevice *self, GError *error)
  {
    FpImageDevicePrivate *priv = fp_image_device_get_instance_private (self);
@@ -462,7 +456,7 @@ index 0cef485..80f7621 100644
  
    g_return_if_fail (priv->active == TRUE);
    g_return_if_fail (priv->state == FPI_IMAGE_DEVICE_STATE_INACTIVE);
-@@ -575,26 +620,10 @@ fpi_image_device_deactivate_complete (FpImageDevice *self, GError *error)
+@@ -569,26 +615,10 @@ fpi_image_device_deactivate_complete (FpImageDevice *self, GError *error)
  
    priv->active = FALSE;
  

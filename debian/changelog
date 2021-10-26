@@ -1,4 +1,4 @@
-libfprint (1:1.90.2+tod1-0ubuntu1~20.04.5) UNRELEASED; urgency=medium
+libfprint (1:1.90.2+tod1-0ubuntu1~20.04.5) focal; urgency=medium
 
   * debian/patches: Add support for goodix and new elan and synaptics devices.
     Elan and synaptics drivers only need to list new product IDs to work with
@@ -8,7 +8,7 @@ libfprint (1:1.90.2+tod1-0ubuntu1~20.04.5) UNRELEASED; urgency=medium
     devices. (LP: #1945296, #1945298)
   * debian/patches: Fix template struct in goodix drivers (LP: #1945296)
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Wed, 27 Oct 2021 00:05:35 +0200
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Wed, 27 Oct 2021 00:07:47 +0200
 
 libfprint (1:1.90.2+tod1-0ubuntu1~20.04.4) focal; urgency=medium
 

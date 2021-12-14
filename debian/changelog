@@ -1,3 +1,9 @@
+libfprint (1:1.90.2+tod1-0ubuntu1~20.04.6) UNRELEASED; urgency=medium
+
+  * debian/patches: Add support for goodix [27C6:63CC] (LP: #1950438)
+
+ -- Andy Chi <andy.chi@canonical.com>  Fri, 19 Nov 2021 10:17:20 +0800
+
 libfprint (1:1.90.2+tod1-0ubuntu1~20.04.5) focal; urgency=medium
 
   * debian/patches: Add support for goodix and new elan and synaptics devices.

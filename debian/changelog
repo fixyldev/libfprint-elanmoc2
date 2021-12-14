@@ -1,3 +1,9 @@
+libfprint (1:1.90.7+git20210222+tod1-0ubuntu4~21.10.2) UNRELEASED; urgency=medium
+
+  * debian/patches: Add support for new goodix ID. (LP: #1950438)
+
+ -- Andy Chi <andy.chi@canonical.com>  Tue, 14 Dec 2021 17:12:43 +0800
+
 libfprint (1:1.90.7+git20210222+tod1-0ubuntu4~21.10.1) impish; urgency=medium
 
   * debian/patches: Add support for new elan, goodix and synaptics drivers.

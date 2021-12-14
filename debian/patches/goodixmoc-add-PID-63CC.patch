@@ -1,0 +1,42 @@
+From: boger <boger@goodix.com>
+Date: Wed, 20 Oct 2021 20:11:05 +0800
+Subject: [PATCH] goodixmoc: add PID 63CC 63CC: Dell Latitude series
+ fingerprint sensor
+
+---
+ data/autosuspend.hwdb                | 1 +
+ libfprint/drivers/goodixmoc/goodix.c | 2 ++
+ 2 files changed, 3 insertions(+)
+
+diff --git a/data/autosuspend.hwdb b/data/autosuspend.hwdb
+index e46f172..d3de26f 100644
+--- a/data/autosuspend.hwdb
++++ b/data/autosuspend.hwdb
+@@ -138,6 +138,7 @@ usb:v27C6p60A2*
+ usb:v27C6p639C*
+ usb:v27C6p63AC*
+ usb:v27C6p63BC*
++usb:v27C6p63CC*
+ usb:v27C6p6496*
+ usb:v27C6p6584*
+ usb:v27C6p658C*
+diff --git a/libfprint/drivers/goodixmoc/goodix.c b/libfprint/drivers/goodixmoc/goodix.c
+index 5de8932..51fe4d9 100644
+--- a/libfprint/drivers/goodixmoc/goodix.c
++++ b/libfprint/drivers/goodixmoc/goodix.c
+@@ -1323,6 +1323,7 @@ gx_fp_probe (FpDevice *device)
+     case 0x639C:
+     case 0x63AC:
+     case 0x63BC:
++    case 0x63CC:
+     case 0x6A94:
+       self->max_enroll_stage = 12;
+       break;
+@@ -1543,6 +1544,7 @@ static const FpIdEntry id_table[] = {
+   { .vid = 0x27c6,  .pid = 0x639C,  },
+   { .vid = 0x27c6,  .pid = 0x63AC,  },
+   { .vid = 0x27c6,  .pid = 0x63BC,  },
++  { .vid = 0x27c6,  .pid = 0x63CC,  },
+   { .vid = 0x27c6,  .pid = 0x6496,  },
+   { .vid = 0x27c6,  .pid = 0x6584,  },
+   { .vid = 0x27c6,  .pid = 0x658C,  },

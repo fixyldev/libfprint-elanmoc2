@@ -1,0 +1,23 @@
+From 4d5e2775b23a65b6b7b41eb98fa5b2c68a805f33 Mon Sep 17 00:00:00 2001
+From: Aris Lin <Aris.Lin@synaptics.com>
+Date: Wed, 5 May 2021 15:11:21 +0800
+Subject: [PATCH] synaptics: add new PID 0xF0 and 0x103
+
+---
+ data/autosuspend.hwdb                   | 2 ++
+ libfprint/drivers/synaptics/synaptics.c | 2 ++
+ 2 files changed, 4 insertions(+)
+
+Index: libfprint/libfprint/drivers/synaptics/synaptics.c
+===================================================================
+--- libfprint.orig/libfprint/drivers/synaptics/synaptics.c
++++ libfprint/libfprint/drivers/synaptics/synaptics.c
+@@ -36,6 +36,8 @@ static const FpIdEntry id_table[] = {
+   { .vid = SYNAPTICS_VENDOR_ID,  .pid = 0x00C2,  },
+   { .vid = SYNAPTICS_VENDOR_ID,  .pid = 0x00C9,  },
+   { .vid = SYNAPTICS_VENDOR_ID,  .pid = 0x0100,  },
++  { .vid = SYNAPTICS_VENDOR_ID,  .pid = 0x00F0,  },
++  { .vid = SYNAPTICS_VENDOR_ID,  .pid = 0x0103,  },
+   { .vid = 0,  .pid = 0,  .driver_data = 0 },   /* terminating entry */
+ };
+ 

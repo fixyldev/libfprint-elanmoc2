@@ -1,3 +1,9 @@
+libfprint (1:1.90.2+tod1-0ubuntu1~20.04.7) focal; urgency=medium
+
+  * debian/patches: Add support for new synaptics ID. (LP: #1962277)
+
+ -- Andy Chi <andy.chi@canonical.com>  Tue, 22 Feb 2022 19:29:31 +0800
+
 libfprint (1:1.90.2+tod1-0ubuntu1~20.04.6) focal; urgency=medium
 
   [ Andy Chi ]

@@ -15,3 +15,5 @@ Added-ELAN-0c6e-from-ROG-Flow-X13.patch
 elan-Add-PID-0x0c58.patch
 goodixmoc-Fix-template-struct-for-required-length-calcula.patch
 goodixmoc-add-PID-63CC.patch
+synaptics-add-new-PID-0xF0-and-0x103.patch
+synaptics-add-new-PID-0x0123-0x0126-and-0x0129.patch

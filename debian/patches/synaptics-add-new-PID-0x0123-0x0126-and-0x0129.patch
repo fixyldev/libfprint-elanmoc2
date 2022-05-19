@@ -1,17 +1,15 @@
-From 128d809227bbef1d3bd8e7c7e1f9b68a335db252 Mon Sep 17 00:00:00 2001
 From: Aris Lin <Aris.Lin@synaptics.com>
 Date: Fri, 17 Sep 2021 15:03:51 +0800
 Subject: [PATCH] synaptics: add new PID 0x0123, 0x0126, and 0x0129
 
 ---
- data/autosuspend.hwdb                   | 3 +++
  libfprint/drivers/synaptics/synaptics.c | 3 +++
- 2 files changed, 6 insertions(+)
+ 1 file changed, 3 insertions(+)
 
-Index: libfprint/libfprint/drivers/synaptics/synaptics.c
-===================================================================
---- libfprint.orig/libfprint/drivers/synaptics/synaptics.c
-+++ libfprint/libfprint/drivers/synaptics/synaptics.c
+diff --git a/libfprint/drivers/synaptics/synaptics.c b/libfprint/drivers/synaptics/synaptics.c
+index 4293d48..9196338 100644
+--- a/libfprint/drivers/synaptics/synaptics.c
++++ b/libfprint/drivers/synaptics/synaptics.c
 @@ -38,6 +38,9 @@ static const FpIdEntry id_table[] = {
    { .vid = SYNAPTICS_VENDOR_ID,  .pid = 0x0100,  },
    { .vid = SYNAPTICS_VENDOR_ID,  .pid = 0x00F0,  },

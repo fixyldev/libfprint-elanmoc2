@@ -1,17 +1,15 @@
-From 3fb8860dc487568518d69e9074135041296d1e75 Mon Sep 17 00:00:00 2001
 From: Aris Lin <Aris.Lin@synaptics.com>
 Date: Thu, 18 Mar 2021 18:29:10 +0800
 Subject: [PATCH] synaptics: add new PID 0x100 and remove PID 0xE7
 
 ---
- data/autosuspend.hwdb                   |  2 +-
  libfprint/drivers/synaptics/synaptics.c | 16 ++++++++--------
- 2 files changed, 9 insertions(+), 9 deletions(-)
+ 1 file changed, 8 insertions(+), 8 deletions(-)
 
-Index: libfprint/libfprint/drivers/synaptics/synaptics.c
-===================================================================
---- libfprint.orig/libfprint/drivers/synaptics/synaptics.c
-+++ libfprint/libfprint/drivers/synaptics/synaptics.c
+diff --git a/libfprint/drivers/synaptics/synaptics.c b/libfprint/drivers/synaptics/synaptics.c
+index aeb28d9..b1a35f3 100644
+--- a/libfprint/drivers/synaptics/synaptics.c
++++ b/libfprint/drivers/synaptics/synaptics.c
 @@ -28,14 +28,14 @@
  G_DEFINE_TYPE (FpiDeviceSynaptics, fpi_device_synaptics, FP_TYPE_DEVICE)
  

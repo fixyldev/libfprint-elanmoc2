@@ -1,6 +1,6 @@
 From: "boger.wang" <boger@goodix.com>
 Date: Mon, 8 Jun 2020 22:17:32 +0800
-Subject:  tests: add test for goodixmoc driver
+Subject: tests: add test for goodixmoc driver
 
 ---
  tests/goodixmoc/custom.ioctl | 297 +++++++++++++++++++++++++++++++++++++++++++

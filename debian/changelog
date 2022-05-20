@@ -1,3 +1,16 @@
+libfprint (1:1.90.2+tod1-0ubuntu1~20.04.8) UNRELEASED; urgency=medium
+
+  [ Marco Trevisan (Treviño) ]
+  * debian/patches: Refresh
+  * debian/patches: Cherry-pick upstream elanmoc driver support for Elan's
+    Match on Chip devices (LP: #1936302).
+
+  [ Andy Chi ]
+  * d/p/elanmoc-Adjustments-to-protocol-change-passing-an-empty-u.patch:
+    Cherry-pick upstream fixes for elanmoc driver (LP: #1936302)
+
+ -- Andy Chi <andy.chi@canonical.com>  Fri, 20 May 2022 12:12:41 +0800
+
 libfprint (1:1.90.2+tod1-0ubuntu1~20.04.7) focal; urgency=medium
 
   * debian/patches: Add support for new synaptics ID. (LP: #1962277)

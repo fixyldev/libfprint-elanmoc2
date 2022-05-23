@@ -1,4 +1,4 @@
-libfprint (1:1.90.7+git20210222+tod1-0ubuntu4~21.10.4) UNRELEASED; urgency=medium
+libfprint (1:1.90.7+git20210222+tod1-0ubuntu4~21.10.4) impish; urgency=medium
 
   [ Marco Trevisan (Treviño) ]
   * debian/patches: Refresh
@@ -9,7 +9,7 @@ libfprint (1:1.90.7+git20210222+tod1-0ubuntu4~21.10.4) UNRELEASED; urgency=mediu
   * d/p/elanmoc-Adjustments-to-protocol-change-passing-an-empty-u.patch:
     Cherry-pick upstream fixes for elanmoc driver (LP: #1936302)
 
- -- Andy Chi <andy.chi@canonical.com>  Fri, 20 May 2022 12:12:41 +0800
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 23 May 2022 22:34:16 +0200
 
 libfprint (1:1.90.7+git20210222+tod1-0ubuntu4~21.10.3) impish; urgency=medium
 

@@ -1,11 +1,11 @@
-libfprint (1:1.94.3+tod1-0ubuntu2~22.04.02) UNRELEASED; urgency=medium
+libfprint (1:1.94.3+tod1-0ubuntu2~22.04.02) jammy; urgency=medium
 
   [ Andy Chi ]
   - Add support for latest elanmoc devices (LP: #1989314)
     - d/p/elanmoc-add-PID-0x0c88.patch
     - d/p/elanmoc-Make-sure-sensor-in-the-right-mode-at-identity.patch
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 24 Oct 2022 14:50:14 +0200
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 24 Oct 2022 14:51:46 +0200
 
 libfprint (1:1.94.3+tod1-0ubuntu2~22.04.01) jammy; urgency=medium
 

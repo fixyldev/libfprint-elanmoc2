@@ -1,4 +1,4 @@
-libfprint (1:1.90.2+tod1-0ubuntu1~20.04.9) UNRELEASED; urgency=medium
+libfprint (1:1.90.2+tod1-0ubuntu1~20.04.9) focal; urgency=medium
 
   [ Andy Chi ]
   * Add support for latest elanmoc devices (LP: #1989314):
@@ -8,7 +8,7 @@ libfprint (1:1.90.2+tod1-0ubuntu1~20.04.9) UNRELEASED; urgency=medium
     - d/p/elanmoc-Increase-of-the-timeout.patch
     - d/p/elanmoc-Return-the-correct-error-when-the-storage-is-full.patch
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 24 Oct 2022 14:47:39 +0200
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 24 Oct 2022 14:52:37 +0200
 
 libfprint (1:1.90.2+tod1-0ubuntu1~20.04.8) focal; urgency=medium
 

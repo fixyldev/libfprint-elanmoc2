@@ -1,13 +1,14 @@
-libfprint (1:1.90.2+tod1-0ubuntu1~20.04.9) focal; urgency=medium
+libfprint (1:1.90.2+tod1-0ubuntu1~20.04.9) UNRELEASED; urgency=medium
 
-  * debian/patches/elanmoc-add-PID-0x0c88.patch (LP: #1989314)
-  * debian/patches/elanmoc-Fix-the-identify-verify-error-reporting-in-identi.patch
-  * debian/patches/elanmoc-Fix-warning.patch
-  * debian/patches/elanmoc-Increase-of-the-timeout.patch
-  * debian/patches/elanmoc-Return-the-correct-error-when-the-storage-is-full.patch
-    cherry-pick some stable changes
+  [ Andy Chi ]
+  * Add support for latest elanmoc devices (LP: #1989314):
+    - d/p/elanmoc-add-PID-0x0c88.patch
+    - d/p/elanmoc-Fix-the-identify-verify-error-reporting-in-identi.patch
+    - d/p/elanmoc-Fix-warning.patch
+    - d/p/elanmoc-Increase-of-the-timeout.patch
+    - d/p/elanmoc-Return-the-correct-error-when-the-storage-is-full.patch
 
- -- Andy Chi <andy.chi@canonical.com>  Tue, 13 Sep 2022 19:17:51 +0800
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 24 Oct 2022 14:47:39 +0200
 
 libfprint (1:1.90.2+tod1-0ubuntu1~20.04.8) focal; urgency=medium
 

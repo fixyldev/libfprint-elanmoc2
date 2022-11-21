@@ -1,10 +1,11 @@
 libfprint (1:1.94.3+tod1-0ubuntu2~22.04.03) jammy; urgency=medium
 
+  [ Andy Chi ]
   * Add new goodix IDs (LP: #1990209 LP: #1989313)
      - d/p/goodixmoc-add-PID-0x631C.patch
      - d/p/goodixmoc-add-PID-0x634C.patch
 
- -- Andy Chi <andy.chi@canonical.com>  Tue, 25 Oct 2022 17:02:25 +0800
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 21 Nov 2022 19:57:14 +0100
 
 libfprint (1:1.94.3+tod1-0ubuntu2~22.04.02) jammy; urgency=medium
 

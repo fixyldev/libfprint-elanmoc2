@@ -1,3 +1,11 @@
+libfprint (1:1.90.2+tod1-0ubuntu1~20.04.10) focal; urgency=medium
+
+  * Add support of Goodix fp devices
+    - d/p/goodixmoc-add-PID-0x631C.patch (LP: #1990209)
+    - d/p/goodixmoc-add-PID-0x634C.patch (LP: #1989313)
+
+ -- Andy Chi <andy.chi@canonical.com>  Mon, 21 Nov 2022 22:35:59 +0800
+
 libfprint (1:1.90.2+tod1-0ubuntu1~20.04.9) focal; urgency=medium
 
   [ Andy Chi ]

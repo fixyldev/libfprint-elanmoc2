@@ -1,9 +1,9 @@
-libfprint (1:1.94.3+tod1-0ubuntu2~22.04.04) UNRELEASED; urgency=medium
+libfprint (1:1.94.3+tod1-0ubuntu2~22.04.04) jammy; urgency=medium
 
   [ Andy Chi ]
   * debian/patches/elanmoc-add-PID-0x0c82.patch (LP: #2008067)
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Fri, 03 Mar 2023 16:41:24 +0100
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Fri, 03 Mar 2023 16:44:02 +0100
 
 libfprint (1:1.94.3+tod1-0ubuntu2~22.04.03) jammy; urgency=medium
 

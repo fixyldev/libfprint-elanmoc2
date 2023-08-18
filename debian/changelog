@@ -1,3 +1,10 @@
+libfprint (1:1.94.3+tod1-0ubuntu2~22.04.05) UNRELEASED; urgency=medium
+
+  * d/p/elanmoc-add-PID-0x0c99.patch, d/p/elanmoc-enroll-time-update.patch:
+    - Add support for PID 0c99 elan fingerprint device (LP: 2031872)
+
+ -- Yao Wei (魏銘廷) <yao.wei@canonical.com>  Fri, 18 Aug 2023 14:27:10 +0800
+
 libfprint (1:1.94.3+tod1-0ubuntu2~22.04.04) jammy; urgency=medium
 
   [ Andy Chi ]

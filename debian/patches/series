@@ -8,3 +8,4 @@ elanmoc-add-PID-0x0c82.patch
 elanmoc-enroll-time-update.patch
 elanmoc-add-PID-0x0c99.patch
 goodixmoc-Add-PID-0x633C.patch
+synaptics-fix-enroll_identify-problem-after-user-reset-da.patch

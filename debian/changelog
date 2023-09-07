@@ -1,3 +1,17 @@
+libfprint (1:1.94.3+tod1-0ubuntu2~22.04.06) UNRELEASED; urgency=medium
+
+  [ Dirk Su ]
+  * d/p/goodixmoc-Add-PID-0x633C.patch (LP: #2034121)
+
+  [ Andy Chi ]
+  * d/p/synaptics-fix-enroll_identify-problem-after-user-reset-da.patch
+    (LP: #2034481)
+
+  [ Marco Trevisan (Treviño) ]
+  * debian/patches: Refresh
+
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Thu, 07 Sep 2023 16:53:46 +0200
+
 libfprint (1:1.94.3+tod1-0ubuntu2~22.04.05) jammy; urgency=medium
 
   [ Yao Wei (魏銘廷) ]

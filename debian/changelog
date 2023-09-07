@@ -1,4 +1,4 @@
-libfprint (1:1.94.3+tod1-0ubuntu2~22.04.06) UNRELEASED; urgency=medium
+libfprint (1:1.94.3+tod1-0ubuntu2~22.04.06) jammy; urgency=medium
 
   [ Dirk Su ]
   * d/p/goodixmoc-Add-PID-0x633C.patch (LP: #2034121)
@@ -10,7 +10,7 @@ libfprint (1:1.94.3+tod1-0ubuntu2~22.04.06) UNRELEASED; urgency=medium
   [ Marco Trevisan (Treviño) ]
   * debian/patches: Refresh
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Thu, 07 Sep 2023 16:53:46 +0200
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Thu, 07 Sep 2023 17:20:37 +0200
 
 libfprint (1:1.94.3+tod1-0ubuntu2~22.04.05) jammy; urgency=medium
 

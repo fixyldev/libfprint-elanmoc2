@@ -1,13 +1,22 @@
-Description: goodixmoc Add PID 0x633C
- goodixmoc add PID 0x633C
- This patch is picked from 96645eaa7ae99a12e08b65e24a8610a3c57a92b3
-Author: swbgdx <swbgdx@gmail.com>
+From: swbgdx <swbgdx@gmail.com>
+Date: Thu, 7 Sep 2023 16:53:23 +0200
+Subject: goodixmoc Add PID 0x633C
+
+Bug: https://bugs.launchpad.net/ubuntu/+source/libfprint/+bug/2034121
+
+goodixmoc add PID 0x633C
+This patch is picked from 96645eaa7ae99a12e08b65e24a8610a3c57a92b3
 Bug: https://bugs.launchpad.net/ubuntu/+source/libfprint/+bug/2034121
 ---
-This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
+ data/autosuspend.hwdb                | 1 +
+ libfprint/drivers/goodixmoc/goodix.c | 2 ++
+ 2 files changed, 3 insertions(+)
+
+diff --git a/data/autosuspend.hwdb b/data/autosuspend.hwdb
+index 657e45d..3bba302 100644
 --- a/data/autosuspend.hwdb
 +++ b/data/autosuspend.hwdb
-@@ -160,6 +160,7 @@
+@@ -160,6 +160,7 @@ usb:v27C6p5840*
  usb:v27C6p609C*
  usb:v27C6p60A2*
  usb:v27C6p631C*
@@ -15,9 +24,11 @@ This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
  usb:v27C6p634C*
  usb:v27C6p639C*
  usb:v27C6p63AC*
+diff --git a/libfprint/drivers/goodixmoc/goodix.c b/libfprint/drivers/goodixmoc/goodix.c
+index 2ce4f1c..cca9165 100644
 --- a/libfprint/drivers/goodixmoc/goodix.c
 +++ b/libfprint/drivers/goodixmoc/goodix.c
-@@ -1296,6 +1296,7 @@
+@@ -1296,6 +1296,7 @@ gx_fp_probe (FpDevice *device)
      case 0x60A2:
      case 0x609C:
      case 0x631C:
@@ -25,7 +36,7 @@ This patch header follows DEP-3: http://dep.debian.net/deps/dep3/
      case 0x634C:
      case 0x639C:
      case 0x63AC:
-@@ -1535,6 +1536,7 @@
+@@ -1535,6 +1536,7 @@ static const FpIdEntry id_table[] = {
    { .vid = 0x27c6,  .pid = 0x609C,  },
    { .vid = 0x27c6,  .pid = 0x60A2,  },
    { .vid = 0x27c6,  .pid = 0x631C,  },

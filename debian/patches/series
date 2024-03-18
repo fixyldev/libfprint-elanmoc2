@@ -1,3 +1,4 @@
+add-synaptics-0106-pid
 tod-Add-wrapper-for-goodix-tod-not-handling-identificatio.patch
 fpi-device-Avoid-using-device-action-strings.patch
 elanmoc-add-PID-0x0c88.patch

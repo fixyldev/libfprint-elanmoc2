@@ -1,4 +1,3 @@
-add-synaptics-0106-pid
 tod-Add-wrapper-for-goodix-tod-not-handling-identificatio.patch
 fpi-device-Avoid-using-device-action-strings.patch
 elanmoc-add-PID-0x0c88.patch
@@ -10,3 +9,4 @@ elanmoc-enroll-time-update.patch
 elanmoc-add-PID-0x0c99.patch
 goodixmoc-Add-PID-0x633C.patch
 synaptics-fix-enroll_identify-problem-after-user-reset-da.patch
+synaptics-Add-new-PID-0x0106.patch

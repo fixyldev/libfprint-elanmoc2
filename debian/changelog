@@ -1,9 +1,10 @@
 libfprint (1:1.94.3+tod1-0ubuntu2~22.04.07) UNRELEASED; urgency=medium
 
-  * d/p/add-synaptics-0106-pid.patch
-     - Add support for Synaptics devices with USB pid 0x0106
+  [ Leo Lin ]
+  * d/p/synaptics-pid-0x0106:
+     - Add support for Synaptics devices with USB pid 0x0106 (LP: #2058193)
 
- -- Leo Lin <leo.lin@canonical.com>  Thu, 14 Mar 2024 14:27:00 +0800
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 02 Apr 2024 16:39:17 +0200
 
 libfprint (1:1.94.3+tod1-0ubuntu2~22.04.06) jammy; urgency=medium
 

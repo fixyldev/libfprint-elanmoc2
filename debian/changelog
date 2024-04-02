@@ -1,4 +1,4 @@
-libfprint (1:1.94.3+tod1-0ubuntu2~22.04.07) jammy; urgency=medium
+libfprint (1:1.94.3+tod1-0ubuntu2~22.04.07) UNRELEASED; urgency=medium
 
   * d/p/add-synaptics-0106-pid.patch
      - Add support for Synaptics devices with USB pid 0x0106

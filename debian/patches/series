@@ -10,3 +10,5 @@ elanmoc-add-PID-0x0c99.patch
 goodixmoc-Add-PID-0x633C.patch
 synaptics-fix-enroll_identify-problem-after-user-reset-da.patch
 synaptics-Add-new-PID-0x0106.patch
+fpcmoc-Support-FPC-moc-devices.patch
+fpcmoc-Ensure-the-current-SSM-is-never-overwritten.patch

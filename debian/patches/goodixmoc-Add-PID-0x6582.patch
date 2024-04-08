@@ -1,0 +1,45 @@
+From: swbgdx <swbgdx@gmail.com>
+Date: Thu, 21 Sep 2023 18:11:23 +0800
+Subject: [PATCH] goodixmoc: Add PID 0x6582
+
+Origin: backport, https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/447
+Bug: https://bugs.launchpad.net/ubuntu/+source/libfprint/+bug/2042394
+Reviewed-By: Bin Li <bin.li@canonical.com>
+Last-Update: Wed, 3 Apr 2024 18:00:31 +0800
+---
+ data/autosuspend.hwdb                | 1 +
+ libfprint/drivers/goodixmoc/goodix.c | 2 ++
+ 2 files changed, 3 insertions(+)
+
+diff --git a/data/autosuspend.hwdb b/data/autosuspend.hwdb
+index 2dbcf3e..aa98af7 100644
+--- a/data/autosuspend.hwdb
++++ b/data/autosuspend.hwdb
+@@ -178,6 +178,7 @@ usb:v27C6p63AC*
+ usb:v27C6p63BC*
+ usb:v27C6p63CC*
+ usb:v27C6p6496*
++usb:v27C6p6582*
+ usb:v27C6p6584*
+ usb:v27C6p658C*
+ usb:v27C6p6592*
+diff --git a/libfprint/drivers/goodixmoc/goodix.c b/libfprint/drivers/goodixmoc/goodix.c
+index 871eec8..638dab2 100644
+--- a/libfprint/drivers/goodixmoc/goodix.c
++++ b/libfprint/drivers/goodixmoc/goodix.c
+@@ -1367,6 +1367,7 @@ gx_fp_probe (FpDevice *device)
+     case 0x63AC:
+     case 0x63BC:
+     case 0x63CC:
++    case 0x6582:
+     case 0x6A94:
+     case 0x659A:
+       self->max_enroll_stage = 12;
+@@ -1609,6 +1610,7 @@ static const FpIdEntry id_table[] = {
+   { .vid = 0x27c6,  .pid = 0x63BC,  },
+   { .vid = 0x27c6,  .pid = 0x63CC,  },
+   { .vid = 0x27c6,  .pid = 0x6496,  },
++  { .vid = 0x27c6,  .pid = 0x6582,  },
+   { .vid = 0x27c6,  .pid = 0x6584,  },
+   { .vid = 0x27c6,  .pid = 0x658C,  },
+   { .vid = 0x27c6,  .pid = 0x6592,  },

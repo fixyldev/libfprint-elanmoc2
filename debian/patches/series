@@ -8,6 +8,7 @@ elanmoc-add-PID-0x0c82.patch
 elanmoc-enroll-time-update.patch
 elanmoc-add-PID-0x0c99.patch
 goodixmoc-Add-PID-0x633C.patch
+goodixmoc-add-PID-0x659A.patch
 synaptics-fix-enroll_identify-problem-after-user-reset-da.patch
 synaptics-Add-new-PID-0x0106.patch
 fpcmoc-Support-FPC-moc-devices.patch

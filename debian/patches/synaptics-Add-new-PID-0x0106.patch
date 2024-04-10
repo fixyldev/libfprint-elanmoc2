@@ -1,18 +1,18 @@
 From: Aris Lin <Aris.Lin@synaptics.com>
 Date: Tue, 24 Oct 2023 14:56:15 +0800
 Subject: synaptics: Add new PID 0x0106
-Origin: 427139f347c576e08d6656142ba39d06c7be2b15
 
+Origin: 427139f347c576e08d6656142ba39d06c7be2b15
 ---
  data/autosuspend.hwdb                   | 1 +
  libfprint/drivers/synaptics/synaptics.c | 1 +
  2 files changed, 2 insertions(+)
 
 diff --git a/data/autosuspend.hwdb b/data/autosuspend.hwdb
-index 3bba302..9df465e 100644
+index b607ce4..2c63c3b 100644
 --- a/data/autosuspend.hwdb
 +++ b/data/autosuspend.hwdb
-@@ -193,6 +193,7 @@ usb:v06CBp0103*
+@@ -194,6 +194,7 @@ usb:v06CBp0103*
  usb:v06CBp0123*
  usb:v06CBp0126*
  usb:v06CBp0129*

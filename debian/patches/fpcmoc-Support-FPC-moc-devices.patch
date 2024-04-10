@@ -24,7 +24,7 @@ Last-Update: Wed, 3 Apr 2024 16:42:43 +0800
  create mode 100644 tests/fpcmoc/device
 
 diff --git a/data/autosuspend.hwdb b/data/autosuspend.hwdb
-index 9df465e..263dee4 100644
+index 2c63c3b..23ab993 100644
 --- a/data/autosuspend.hwdb
 +++ b/data/autosuspend.hwdb
 @@ -155,6 +155,15 @@ usb:v1C7Ap0603*

@@ -12,7 +12,7 @@ Last-Update: Wed, 3 Apr 2024 17:00:34 +0800
  2 files changed, 14 insertions(+), 2 deletions(-)
 
 diff --git a/data/autosuspend.hwdb b/data/autosuspend.hwdb
-index 7f77448..835387e 100644
+index 23ab993..2dbcf3e 100644
 --- a/data/autosuspend.hwdb
 +++ b/data/autosuspend.hwdb
 @@ -144,8 +144,10 @@ usb:v04F3p0C58*

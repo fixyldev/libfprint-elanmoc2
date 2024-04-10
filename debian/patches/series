@@ -12,3 +12,4 @@ synaptics-fix-enroll_identify-problem-after-user-reset-da.patch
 synaptics-Add-new-PID-0x0106.patch
 fpcmoc-Support-FPC-moc-devices.patch
 fpcmoc-Ensure-the-current-SSM-is-never-overwritten.patch
+fpcmoc-fix-use-after-free-in-multiple-callbacks.patch

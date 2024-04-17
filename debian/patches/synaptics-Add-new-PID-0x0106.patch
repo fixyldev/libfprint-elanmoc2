@@ -21,7 +21,7 @@ index b607ce4..2c63c3b 100644
   ID_PERSIST=0
  
 diff --git a/libfprint/drivers/synaptics/synaptics.c b/libfprint/drivers/synaptics/synaptics.c
-index 3e2e5f7..2350eed 100644
+index 2166c6c..0b8df3f 100644
 --- a/libfprint/drivers/synaptics/synaptics.c
 +++ b/libfprint/drivers/synaptics/synaptics.c
 @@ -42,6 +42,7 @@ static const FpIdEntry id_table[] = {

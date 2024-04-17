@@ -1,0 +1,26 @@
+From: Vincent Huang <vincenth@synaptics.com>
+Date: Fri, 8 Sep 2023 12:47:53 +0800
+Subject: synaptics: Add null check to prevent g_propagate_error assertion
+ failure
+
+(cherry picked from commit 5bff5bfea6fd28a63277d4132dbd086c84bcf2c2)
+
+Bug-Ubuntu: https://bugs.launchpad.net/ubuntu/+source/libfprint/+bug/2034481
+---
+ libfprint/drivers/synaptics/synaptics.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/libfprint/drivers/synaptics/synaptics.c b/libfprint/drivers/synaptics/synaptics.c
+index 3e2e5f7..2166c6c 100644
+--- a/libfprint/drivers/synaptics/synaptics.c
++++ b/libfprint/drivers/synaptics/synaptics.c
+@@ -648,7 +648,8 @@ identify_complete_after_finger_removal (FpiDeviceSynaptics *self, GError *error)
+   if (self->finger_on_sensor)
+     {
+       fp_dbg ("delaying identify report until after finger removal!");
+-      g_propagate_error (&self->delay_error, error);
++      if (error)
++        g_propagate_error (&self->delay_error, error);
+ 
+       self->cmd_complete_on_removal = TRUE;
+     }

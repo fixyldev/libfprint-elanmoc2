@@ -2,3 +2,4 @@
 # umockdev, read it more at tests/README.md.
 # The only binary data is allowed in tests/<driver-name>/*.png files.
 debian/patches/elanmoc-Make-sure-sensor-in-the-right-mode-at-identity.patch
+debian/patches/goodixmoc-Fix-missing-enroll-create-state.patch

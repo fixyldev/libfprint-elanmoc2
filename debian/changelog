@@ -1,3 +1,10 @@
+libfprint (1:1.94.7+tod1-0ubuntu5) UNRELEASED; urgency=medium
+
+  * d/p: Add new Broadcom device IDs to reduce the power consumption
+    (LP: #2067785)
+
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Thu, 13 Jun 2024 19:38:42 +0200
+
 libfprint (1:1.94.7+tod1-0ubuntu4) noble; urgency=medium
 
   * No-change rebuild for CVE-2024-3094

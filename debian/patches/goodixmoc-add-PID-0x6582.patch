@@ -24,10 +24,10 @@ index 2dbcf3e..aa98af7 100644
  usb:v27C6p658C*
  usb:v27C6p6592*
 diff --git a/libfprint/drivers/goodixmoc/goodix.c b/libfprint/drivers/goodixmoc/goodix.c
-index 871eec8..638dab2 100644
+index c4dd662..4935352 100644
 --- a/libfprint/drivers/goodixmoc/goodix.c
 +++ b/libfprint/drivers/goodixmoc/goodix.c
-@@ -1367,6 +1367,7 @@ gx_fp_probe (FpDevice *device)
+@@ -1302,6 +1302,7 @@ gx_fp_probe (FpDevice *device)
      case 0x63AC:
      case 0x63BC:
      case 0x63CC:
@@ -35,7 +35,7 @@ index 871eec8..638dab2 100644
      case 0x6A94:
      case 0x659A:
        self->max_enroll_stage = 12;
-@@ -1609,6 +1610,7 @@ static const FpIdEntry id_table[] = {
+@@ -1544,6 +1545,7 @@ static const FpIdEntry id_table[] = {
    { .vid = 0x27c6,  .pid = 0x63BC,  },
    { .vid = 0x27c6,  .pid = 0x63CC,  },
    { .vid = 0x27c6,  .pid = 0x6496,  },

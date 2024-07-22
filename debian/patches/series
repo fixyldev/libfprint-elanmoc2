@@ -16,7 +16,4 @@ fpcmoc-Support-FPC-moc-devices.patch
 fpcmoc-Ensure-the-current-SSM-is-never-overwritten.patch
 fpcmoc-fix-use-after-free-in-multiple-callbacks.patch
 elanmoc-add-PID-0x0c8c-0x0c8d.patch
-goodix-Reset-device-if-storage-listing-fails.patch
-goodixmoc-Fix-missing-enroll-create-state.patch
-goodixmoc-cleanup-enroll-state-machine.patch
-goodixmoc-Add-PID-0x6582.patch
+goodixmoc-add-PID-0x6582.patch

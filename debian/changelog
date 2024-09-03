@@ -1,7 +1,8 @@
 libfprint (1:1.94.8+tod1-1) UNRELEASED; urgency=medium
 
-  * debian/watch: Update
   * New upstream release
+  * debian/watch: Update
+  * debian/libfprint-2-2.postinst: Devices triggers updated
 
  -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 03 Sep 2024 07:10:08 +0200
 

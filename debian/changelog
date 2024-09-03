@@ -1,3 +1,9 @@
+libfprint (1:1.94.7+tod1-0ubuntu6) UNRELEASED; urgency=medium
+
+  * debian/watch: Update
+
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 03 Sep 2024 07:09:30 +0200
+
 libfprint (1:1.94.7+tod1-0ubuntu5) oracular; urgency=medium
 
   * d/p: Add new Broadcom device IDs to reduce the power consumption

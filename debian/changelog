@@ -1,4 +1,4 @@
-libfprint (1:1.94.8-1) UNRELEASED; urgency=medium
+libfprint (1:1.94.8-1) unstable; urgency=medium
 
   * New upstream release
   * debian/watch: Update
@@ -6,7 +6,7 @@ libfprint (1:1.94.8-1) UNRELEASED; urgency=medium
   * debian/patches: Drop, applied upstream
   * debian/control: Update Standards Version (no change required)
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 03 Sep 2024 05:38:43 +0200
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 03 Sep 2024 05:41:34 +0200
 
 libfprint (1:1.94.7-2) unstable; urgency=medium
 

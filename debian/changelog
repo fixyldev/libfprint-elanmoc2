@@ -1,10 +1,13 @@
-libfprint (1:1.94.8+tod1-1) UNRELEASED; urgency=medium
+libfprint (1:1.94.8+tod1-0ubuntu1) UNRELEASED; urgency=medium
 
   * New upstream release
-  * debian/watch: Update
+  * debian/watch: Update reference
   * debian/libfprint-2-2.postinst: Devices triggers updated
+  * debian/patches: Drop, applied upstream
+  * Reduce diff with debian
+  * tests/tod-drivers: Remove rpath definitions
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 03 Sep 2024 07:10:08 +0200
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 03 Sep 2024 07:02:21 +0200
 
 libfprint (1:1.94.8-2) unstable; urgency=medium
 

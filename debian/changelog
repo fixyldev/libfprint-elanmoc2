@@ -1,8 +1,9 @@
-libfprint (1:1.94.7+tod1-0ubuntu6) UNRELEASED; urgency=medium
+libfprint (1:1.94.8+tod1-1) UNRELEASED; urgency=medium
 
   * debian/watch: Update
+  * New upstream release
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 03 Sep 2024 07:09:30 +0200
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 03 Sep 2024 07:10:08 +0200
 
 libfprint (1:1.94.7+tod1-0ubuntu5) oracular; urgency=medium
 

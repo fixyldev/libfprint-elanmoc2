@@ -1,6 +1,8 @@
 libfprint (1:1.94.9+tod1-1) UNRELEASED; urgency=medium
 
-  * New upstream release
+  * New upstream release:
+    - Add new Synaptics devices 06cb:0107 and 06cb:0108 (LP: #2097831)
+  * Merge with debian packaging changes
   * debian/libfprint-2-2.postinst: Devices triggers updated
 
  -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Thu, 20 Feb 2025 19:24:22 +0100

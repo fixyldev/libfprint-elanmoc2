@@ -1,9 +1,9 @@
-libfprint (1:1.94.8+tod1-0ubuntu2~24.10.1) UNRELEASED; urgency=medium
+libfprint (1:1.94.8+tod1-0ubuntu2~24.10.1) oracular; urgency=medium
 
   [ Dirk Su ]
   * d/p: Add new Synaptics devices 06cb:0107 and 06cb:0108 (LP: #2097831)
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 10 Mar 2025 17:26:24 +0100
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 10 Mar 2025 17:28:08 +0100
 
 libfprint (1:1.94.8+tod1-0ubuntu1) oracular; urgency=medium
 

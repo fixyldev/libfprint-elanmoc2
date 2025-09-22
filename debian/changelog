@@ -1,3 +1,9 @@
+libfprint (1:1.94.9+tod1-1build1) questing; urgency=medium
+
+  * No-change rebuild for IEEE long double on ppc64el
+
+ -- Graham Inggs <ginggs@ubuntu.com>  Mon, 22 Sep 2025 11:20:31 +0000
+
 libfprint (1:1.94.9+tod1-1) plucky; urgency=medium
 
   * New upstream release:

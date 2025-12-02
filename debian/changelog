@@ -1,3 +1,9 @@
+libfprint (1:1.94.9+tod1-1ubuntu0.1) questing; urgency=medium
+
+  * d/p: synaptics: add new PID 0x019F, 0x0109 and 0x010A. (LP: #2133704)
+
+ -- Bin Li <binli@ubuntu.com>  Tue, 02 Dec 2025 15:26:54 +0800
+
 libfprint (1:1.94.9+tod1-1build1) questing; urgency=medium
 
   * No-change rebuild for IEEE long double on ppc64el

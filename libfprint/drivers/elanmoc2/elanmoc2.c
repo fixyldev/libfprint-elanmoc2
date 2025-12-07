@@ -26,6 +26,7 @@
 
 // Library includes
 #include <glib.h>
+#include <stdio.h>
 #include <sys/param.h>
 
 // Local includes
@@ -37,8 +38,8 @@ struct _FpiDeviceElanMoC2
 {
   FpDevice parent;
 
-  /* Device properties */
-  unsigned int dev_type;
+  /* Device quirk flags */
+  unsigned int quirks;
 
   /* USB response data */
   GBytes            *buffer_in;
@@ -50,6 +51,9 @@ struct _FpiDeviceElanMoC2
   unsigned int enrolled_num_retries;
   unsigned int print_index;
   GPtrArray   *list_result;
+
+  /* Delete operation */
+  GBytes *delete_finger_info;  /* Stored finger info for delete-by-userid fallback */
 
   // Enroll
   int      enroll_stage;
@@ -67,6 +71,11 @@ elanmoc2_cmd_usb_callback (FpiUsbTransfer *transfer,
 {
   FpiDeviceElanMoC2 *self = FPI_DEVICE_ELANMOC2 (device);
   const gboolean short_is_error = GPOINTER_TO_INT (user_data);
+
+  fp_dbg ("USB callback: in_flight_cmd=%p, ssm=%p, error=%s, actual_length=%ld",
+          self->in_flight_cmd, self->ssm,
+          error ? error->message : "none",
+          transfer ? transfer->actual_length : -1);
 
   if (self->ssm == NULL)
     {
@@ -106,8 +115,21 @@ elanmoc2_cmd_usb_callback (FpiUsbTransfer *transfer,
 
       transfer_in->short_is_error = short_is_error;
 
-      fpi_usb_transfer_fill_bulk (transfer_in, cmd->ep_in,
-                                  cmd->in_len);
+      /* Some devices use endpoint 0x83 for all responses instead of 0x84 */
+      int actual_ep_in = cmd->ep_in;
+      if ((self->quirks & ELANMOC2_QUIRK_USE_EP83_FOR_MOC) && cmd->ep_in == ELANMOC2_EP_MOC_CMD_IN)
+        {
+          actual_ep_in = ELANMOC2_EP_CMD_IN;
+          fp_dbg ("Quirk: using ep 0x83 instead of 0x84 for MOC response");
+        }
+
+      /* Use bulk transfers for all endpoints - the protocol uses bulk even for ep 0x84
+       * which is technically an interrupt endpoint on some devices */
+      fpi_usb_transfer_fill_bulk (transfer_in, actual_ep_in, cmd->in_len);
+
+      fp_dbg ("Submitting USB receive: ep=0x%02x, len=%d, timeout=%d, cancellable=%d",
+              actual_ep_in, cmd->in_len, ELANMOC2_USB_RECV_TIMEOUT,
+              cmd->is_cancellable ? 1 : 0);
 
       fpi_usb_transfer_submit (transfer_in,
                                ELANMOC2_USB_RECV_TIMEOUT,
@@ -132,6 +154,17 @@ elanmoc2_cmd_usb_callback (FpiUsbTransfer *transfer,
           self->buffer_in =
             g_bytes_new_take (g_steal_pointer (&(transfer->buffer)),
                               transfer->actual_length);
+          
+          fp_dbg ("USB receive complete: %ld bytes received", transfer->actual_length);
+          if (transfer->actual_length > 0 && transfer->actual_length <= 16)
+            {
+              const guint8 *data = g_bytes_get_data (self->buffer_in, NULL);
+              g_autofree gchar *hex = g_malloc (transfer->actual_length * 3 + 1);
+              for (gsize i = 0; i < transfer->actual_length; i++)
+                sprintf (&hex[i * 3], "%02x ", data[i]);
+              fp_dbg ("USB data: %s", hex);
+            }
+          
           fpi_ssm_next_state (self->ssm);
         }
     }
@@ -149,6 +182,17 @@ elanmoc2_cmd_transceive_full (FpDevice          *device,
   g_assert (buffer_out->len == cmd->out_len);
   g_assert_null (self->in_flight_cmd);
   self->in_flight_cmd = cmd;
+
+  fp_dbg ("Sending command: out_len=%d, in_len=%d, ep_out=0x%02x, ep_in=0x%02x",
+          cmd->out_len, cmd->in_len, ELANMOC2_EP_CMD_OUT, cmd->ep_in);
+  
+  if (buffer_out->len > 0 && buffer_out->len <= 16)
+    {
+      g_autofree gchar *hex = g_malloc (buffer_out->len * 3 + 1);
+      for (gsize i = 0; i < buffer_out->len; i++)
+        sprintf (&hex[i * 3], "%02x ", buffer_out->data[i]);
+      fp_dbg ("Command data: %s", hex);
+    }
 
   g_autoptr(FpiUsbTransfer) transfer_out = fpi_usb_transfer_new (device);
   transfer_out->short_is_error = TRUE;
@@ -175,11 +219,9 @@ elanmoc2_cmd_transceive (FpDevice          *device,
 }
 
 static GByteArray *
-elanmoc2_prepare_cmd (FpiDeviceElanMoC2 *self, const Elanmoc2Cmd *cmd)
+elanmoc2_prepare_cmd (FpiDeviceElanMoC2 *self G_GNUC_UNUSED,
+                      const Elanmoc2Cmd *cmd)
 {
-  if (cmd->devices != ELANMOC2_ALL_DEV && !(cmd->devices & self->dev_type))
-    return NULL;
-
   g_assert (cmd->out_len > 0);
 
   GByteArray *buffer = g_byte_array_new ();
@@ -223,7 +265,7 @@ elanmoc2_print_new_with_user_id (FpiDeviceElanMoC2 *self,
 static guint
 elanmoc2_get_user_id_max_length (FpiDeviceElanMoC2 *self)
 {
-  return self->dev_type == ELANMOC2_DEV_0C5E ?
+  return (self->quirks & ELANMOC2_QUIRK_FINGER_INFO_OFFSET_3) ?
          ELANMOC2_USER_ID_MAX_LEN_0C5E :
          ELANMOC2_USER_ID_MAX_LEN;
 }
@@ -234,7 +276,7 @@ elanmoc2_get_user_id_string (FpiDeviceElanMoC2 *self,
 {
   GByteArray *user_id = g_byte_array_new ();
 
-  guint offset = self->dev_type == ELANMOC2_DEV_0C5E ? 3 : 2;
+  guint offset = (self->quirks & ELANMOC2_QUIRK_FINGER_INFO_OFFSET_3) ? 3 : 2;
   guint max_len = MIN (elanmoc2_get_user_id_max_length (self),
                        g_bytes_get_size (finger_info_response) - offset);
 
@@ -314,8 +356,22 @@ elanmoc2_open (FpDevice *device)
         fpi_device_get_usb_device (FP_DEVICE (device)), 0, 0, &error))
     return fpi_device_open_complete (device, g_steal_pointer (&error));
 
+  /* Claim interface 1 as well - endpoint 0x84 is on interface 1
+   * Interface 1 is HID class, so we need to detach kernel driver */
+  fp_dbg ("Attempting to claim interface 1 (HID interface for endpoint 0x84)");
+  if (!g_usb_device_claim_interface (
+        fpi_device_get_usb_device (FP_DEVICE (device)), 1, 
+        G_USB_DEVICE_CLAIM_INTERFACE_BIND_KERNEL_DRIVER, &error))
+    {
+      fp_err ("Failed to claim interface 1: %s", error ? error->message : "unknown");
+      g_usb_device_release_interface (fpi_device_get_usb_device (FP_DEVICE (device)),
+                                      0, 0, NULL);
+      return fpi_device_open_complete (device, g_steal_pointer (&error));
+    }
+  fp_dbg ("Successfully claimed interface 1");
+
   self = FPI_DEVICE_ELANMOC2 (device);
-  self->dev_type = fpi_device_get_driver_data (FP_DEVICE (device));
+  self->quirks = fpi_device_get_driver_data (FP_DEVICE (device));
   fpi_device_open_complete (device, NULL);
 }
 
@@ -326,6 +382,8 @@ elanmoc2_close (FpDevice *device)
 
   fp_info ("Closing device");
   elanmoc2_cancel (device);
+  g_usb_device_release_interface (fpi_device_get_usb_device (FP_DEVICE (device)),
+                                  1, 0, NULL);
   g_usb_device_release_interface (fpi_device_get_usb_device (FP_DEVICE (device)),
                                   0, 0, &error);
   fpi_device_close_complete (device, g_steal_pointer (&error));
@@ -541,7 +599,20 @@ elanmoc2_identify_run_state (FpiSsm *ssm, FpDevice *device)
   const gsize data_in_len =
     buffer_in != NULL ? g_bytes_get_size (buffer_in) : 0;
 
-  switch (fpi_ssm_get_cur_state (ssm))
+  int current_state = fpi_ssm_get_cur_state (ssm);
+  
+  const char *state_names[] = {
+    "IDENTIFY_GET_NUM_ENROLLED",
+    "IDENTIFY_CHECK_NUM_ENROLLED",
+    "IDENTIFY_IDENTIFY",
+    "IDENTIFY_GET_FINGER_INFO",
+    "IDENTIFY_CHECK_FINGER_INFO"
+  };
+  
+  if (current_state >= 0 && current_state < G_N_ELEMENTS (state_names))
+    fp_info ("Identify state: %s", state_names[current_state]);
+  
+  switch (current_state)
     {
     case IDENTIFY_GET_NUM_ENROLLED: {
         elanmoc2_perform_get_num_enrolled (self, ssm);
@@ -701,6 +772,25 @@ elanmoc2_enroll_run_state (FpiSsm *ssm, FpDevice *device)
     buffer_in != NULL ? g_bytes_get_size (buffer_in) : 0;
 
   g_assert_nonnull (self->enroll_print);
+
+  const char *state_names[] = {
+    "ENROLL_GET_NUM_ENROLLED",
+    "ENROLL_CHECK_NUM_ENROLLED",
+    "ENROLL_EARLY_REENROLL_CHECK",
+    "ENROLL_GET_ENROLLED_FINGER_INFO",
+    "ENROLL_ATTEMPT_DELETE",
+    "ENROLL_CHECK_DELETED",
+    "ENROLL_WIPE_SENSOR",
+    "ENROLL_ENROLL",
+    "ENROLL_CHECK_ENROLLED",
+    "ENROLL_LATE_REENROLL_CHECK",
+    "ENROLL_COMMIT",
+    "ENROLL_CHECK_COMMITTED"
+    };
+    
+    int current_state = fpi_ssm_get_cur_state (ssm);
+    if (current_state >= 0 && current_state < G_N_ELEMENTS (state_names))
+    fp_info ("Enroll state: %s", state_names[current_state]);
 
   switch (fpi_ssm_get_cur_state (ssm))
     {
@@ -895,6 +985,7 @@ elanmoc2_enroll_run_state (FpiSsm *ssm, FpDevice *device)
                                                                  &cmd_enroll);
         if (buffer_out == NULL)
           {
+            fp_info ("Enroll command not applicable for this device, skipping");
             fpi_ssm_next_state (ssm);
             break;
           }
@@ -903,10 +994,20 @@ elanmoc2_enroll_run_state (FpiSsm *ssm, FpDevice *device)
         buffer_out->data[4] = ELANMOC2_ENROLL_TIMES;
         buffer_out->data[5] = self->enroll_stage;
         buffer_out->data[6] = 0;
-        elanmoc2_cmd_transceive (device, &cmd_enroll, buffer_out);
-        fp_info ("Enroll command sent: %d/%d", self->enroll_stage,
-                 ELANMOC2_ENROLL_TIMES);
+        
+        fp_info ("Sending enroll command: stage=%d/%d, enrolled_num=%d",
+                 self->enroll_stage, ELANMOC2_ENROLL_TIMES, self->enrolled_num);
+        fp_dbg ("Enroll buffer: [3]=%02x [4]=%02x [5]=%02x [6]=%02x",
+                buffer_out->data[3], buffer_out->data[4],
+                buffer_out->data[5], buffer_out->data[6]);
+        
+        /* Report finger needed BEFORE sending command - user needs to place finger */
         fpi_device_report_finger_status (device, FP_FINGER_STATUS_NEEDED);
+        
+        /* Try allowing short packets - device may not always return full 2 bytes */
+        elanmoc2_cmd_transceive_full (device, &cmd_enroll, buffer_out, FALSE);
+        fp_info ("Enroll command sent: %d/%d, waiting for finger placement",
+                 self->enroll_stage, ELANMOC2_ENROLL_TIMES);
         break;
       }
 
@@ -916,16 +1017,20 @@ elanmoc2_enroll_run_state (FpiSsm *ssm, FpDevice *device)
         g_assert_nonnull (data_in);
         g_assert (g_bytes_get_size (buffer_in) >= 2);
 
+        fp_dbg ("Enroll check response: status=%02x, size=%ld",
+                data_in[1], g_bytes_get_size (buffer_in));
+
         if (data_in[1] == 0)
           {
             /* Stage okay */
-            fp_info ("Enroll stage succeeded");
+            fp_info ("Enroll stage %d/%d succeeded",
+                     self->enroll_stage + 1, ELANMOC2_ENROLL_TIMES);
             self->enroll_stage++;
             fpi_device_enroll_progress (device, self->enroll_stage,
                                         self->enroll_print, NULL);
             if (self->enroll_stage >= ELANMOC2_ENROLL_TIMES)
               {
-                fp_info ("Enroll completed");
+                fp_info ("All enroll stages completed, moving to re-enroll check");
                 fpi_ssm_next_state (ssm);
                 break;
               }
@@ -935,6 +1040,8 @@ elanmoc2_enroll_run_state (FpiSsm *ssm, FpDevice *device)
             /* Detection error */
             gboolean can_retry = FALSE;
             error = elanmoc2_get_finger_error (buffer_in, &can_retry);
+            fp_info ("Enroll stage failed: error=%s, can_retry=%d, status_code=%02x",
+                     error ? error->message : "unknown", can_retry, data_in[1]);
             if (error != NULL)
               {
                 fp_info ("Enroll stage failed: %s", error->message);
@@ -1067,6 +1174,273 @@ elanmoc2_enroll (FpDevice *device)
   fpi_ssm_start (self->ssm, elanmoc2_enroll_ssm_completed_callback);
 }
 
+/* List prints implementation */
+static void
+elanmoc2_list_run_state (FpiSsm *ssm, FpDevice *device)
+{
+  FpiDeviceElanMoC2 *self = FPI_DEVICE_ELANMOC2 (device);
+
+  g_autoptr(GByteArray) buffer_out = NULL;
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GBytes) buffer_in = g_steal_pointer (&self->buffer_in);
+
+  const guint8 *data_in =
+    buffer_in != NULL ? g_bytes_get_data (buffer_in, NULL) : NULL;
+
+  switch (fpi_ssm_get_cur_state (ssm))
+    {
+    case LIST_GET_NUM_ENROLLED:
+      elanmoc2_perform_get_num_enrolled (self, ssm);
+      break;
+
+    case LIST_CHECK_NUM_ENROLLED: {
+        gsize buffer_in_len = buffer_in != NULL ? g_bytes_get_size (buffer_in) : 0;
+
+        if (buffer_in_len == 0)
+          {
+            error = elanmoc2_get_num_enrolled_retry_or_error (self, ssm,
+                                                               LIST_GET_NUM_ENROLLED);
+            if (error != NULL)
+              {
+                fpi_device_list_complete (device, NULL, g_steal_pointer (&error));
+                fpi_ssm_mark_completed (g_steal_pointer (&self->ssm));
+              }
+            break;
+          }
+
+        g_assert_nonnull (data_in);
+        g_assert (buffer_in_len >= 2);
+
+        self->enrolled_num = data_in[1];
+        fp_info ("Number of enrolled fingers: %d", self->enrolled_num);
+
+        if (self->enrolled_num == 0)
+          {
+            /* No prints enrolled, return empty array */
+            fpi_device_list_complete (device,
+                                      g_ptr_array_new_with_free_func (g_object_unref),
+                                      NULL);
+            fpi_ssm_mark_completed (g_steal_pointer (&self->ssm));
+            break;
+          }
+
+        /* Initialize list_result and print_index for iteration */
+        self->list_result = g_ptr_array_new_with_free_func (g_object_unref);
+        self->print_index = 0;
+
+        fpi_ssm_next_state (ssm);
+        break;
+      }
+
+    case LIST_GET_FINGER_INFO: {
+        fp_info ("Requesting finger info for index %d", self->print_index);
+        buffer_out = elanmoc2_prepare_cmd (self, &cmd_finger_info);
+        if (buffer_out == NULL)
+          {
+            fpi_ssm_next_state (ssm);
+            break;
+          }
+        g_assert (buffer_out->len >= 4);
+        buffer_out->data[3] = self->print_index;
+        elanmoc2_cmd_transceive (device, &cmd_finger_info, buffer_out);
+        break;
+      }
+
+    case LIST_CHECK_FINGER_INFO: {
+        g_assert_nonnull (buffer_in);
+
+        FpPrint *print = elanmoc2_print_new_from_finger_info (self,
+                                                               self->print_index,
+                                                               buffer_in);
+        if (print != NULL)
+          {
+            fpi_print_set_device_stored (print, TRUE);
+            g_ptr_array_add (self->list_result, g_object_ref_sink (print));
+            fp_info ("Added print at index %d to list", self->print_index);
+          }
+
+        self->print_index++;
+
+        if (self->print_index < self->enrolled_num)
+          {
+            /* More prints to fetch */
+            fpi_ssm_jump_to_state (ssm, LIST_GET_FINGER_INFO);
+          }
+        else
+          {
+            /* All prints fetched */
+            fp_info ("List complete, returning %d prints", self->list_result->len);
+            fpi_device_list_complete (device,
+                                      g_steal_pointer (&self->list_result),
+                                      NULL);
+            fpi_ssm_mark_completed (g_steal_pointer (&self->ssm));
+          }
+        break;
+      }
+    }
+}
+
+static void
+elanmoc2_list (FpDevice *device)
+{
+  FpiDeviceElanMoC2 *self = FPI_DEVICE_ELANMOC2 (device);
+
+  fp_info ("[elanmoc2] New list operation");
+  self->ssm = fpi_ssm_new (device, elanmoc2_list_run_state,
+                           LIST_NUM_STATES);
+  self->enrolled_num_retries = 0;
+  self->list_result = NULL;
+  fpi_ssm_start (self->ssm, elanmoc2_ssm_completed_callback);
+}
+
+/* Delete print implementation */
+static void
+elanmoc2_delete_run_state (FpiSsm *ssm, FpDevice *device)
+{
+  FpiDeviceElanMoC2 *self = FPI_DEVICE_ELANMOC2 (device);
+
+  g_autoptr(GByteArray) buffer_out = NULL;
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GBytes) buffer_in = g_steal_pointer (&self->buffer_in);
+
+  const guint8 *data_in =
+    buffer_in != NULL ? g_bytes_get_data (buffer_in, NULL) : NULL;
+
+  switch (fpi_ssm_get_cur_state (ssm))
+    {
+    case DELETE_GET_FINGER_INFO: {
+        fp_info ("Requesting finger info for deletion, index %d", self->print_index);
+        buffer_out = elanmoc2_prepare_cmd (self, &cmd_finger_info);
+        if (buffer_out == NULL)
+          {
+            error = fpi_device_error_new_msg (FP_DEVICE_ERROR_GENERAL,
+                                              "Failed to prepare finger info command");
+            fpi_device_delete_complete (device, g_steal_pointer (&error));
+            fpi_ssm_mark_completed (g_steal_pointer (&self->ssm));
+            break;
+          }
+        g_assert (buffer_out->len >= 4);
+        buffer_out->data[3] = self->print_index;
+        elanmoc2_cmd_transceive (device, &cmd_finger_info, buffer_out);
+        break;
+      }
+
+    case DELETE_CHECK_FINGER_INFO: {
+        g_assert_nonnull (buffer_in);
+        fp_info ("Got finger info, proceeding to delete");
+        /* Save finger info for delete-by-userid fallback if needed */
+        g_clear_pointer (&self->delete_finger_info, g_bytes_unref);
+        self->delete_finger_info = g_bytes_ref (buffer_in);
+        fpi_ssm_next_state (ssm);
+        break;
+      }
+
+    case DELETE_DELETE: {
+        fp_info ("Deleting finger at index %d", self->print_index);
+
+        /* Check if device requires delete-by-userid instead of delete-by-id */
+        if (self->quirks & ELANMOC2_QUIRK_NO_DELETE_BY_ID)
+          {
+            /* Use delete-by-userid command (cmd_delete) */
+            g_assert_nonnull (self->delete_finger_info);
+            g_autoptr(GBytes) user_id =
+              elanmoc2_get_user_id_string (self, self->delete_finger_info);
+            buffer_out = elanmoc2_prepare_cmd (self, &cmd_delete);
+            if (buffer_out == NULL)
+              {
+                error = fpi_device_error_new_msg (FP_DEVICE_ERROR_GENERAL,
+                                                  "Failed to prepare delete command");
+                fpi_device_delete_complete (device, g_steal_pointer (&error));
+                fpi_ssm_mark_completed (g_steal_pointer (&self->ssm));
+                break;
+              }
+            gsize user_id_bytes = MIN (cmd_delete.out_len - 4,
+                                       ELANMOC2_USER_ID_MAX_LEN);
+            g_assert (buffer_out->len >= 4 + user_id_bytes);
+            buffer_out->data[3] = 0xf0 | (self->print_index + 5);
+            memcpy (&buffer_out->data[4],
+                    g_bytes_get_data (user_id, NULL),
+                    user_id_bytes);
+            elanmoc2_cmd_transceive (device, &cmd_delete, buffer_out);
+            fp_info ("Using delete-by-userid command (quirk enabled)");
+          }
+        else
+          {
+            /* Use delete-by-id command (default) */
+            buffer_out = elanmoc2_prepare_cmd (self, &cmd_delete_by_id);
+            if (buffer_out == NULL)
+              {
+                error = fpi_device_error_new_msg (FP_DEVICE_ERROR_GENERAL,
+                                                  "Failed to prepare delete command");
+                fpi_device_delete_complete (device, g_steal_pointer (&error));
+                fpi_ssm_mark_completed (g_steal_pointer (&self->ssm));
+                break;
+              }
+            g_assert (buffer_out->len >= 5);
+            buffer_out->data[3] = self->print_index;
+            buffer_out->data[4] = 0;
+            elanmoc2_cmd_transceive (device, &cmd_delete_by_id, buffer_out);
+          }
+        break;
+      }
+
+    case DELETE_CHECK_DELETED: {
+        g_assert_nonnull (buffer_in);
+        g_assert_nonnull (data_in);
+
+        /* Clean up stored finger info */
+        g_clear_pointer (&self->delete_finger_info, g_bytes_unref);
+
+        if (data_in[1] != 0)
+          {
+            fp_info ("Delete failed with error code: 0x%02x", data_in[1]);
+            error = fpi_device_error_new_msg (FP_DEVICE_ERROR_GENERAL,
+                                              "Failed to delete fingerprint");
+            fpi_device_delete_complete (device, g_steal_pointer (&error));
+          }
+        else
+          {
+            fp_info ("Fingerprint deleted successfully");
+            fpi_device_delete_complete (device, NULL);
+          }
+        fpi_ssm_mark_completed (g_steal_pointer (&self->ssm));
+        break;
+      }
+    }
+}
+
+static void
+elanmoc2_delete (FpDevice *device)
+{
+  FpiDeviceElanMoC2 *self = FPI_DEVICE_ELANMOC2 (device);
+  FpPrint *print = NULL;
+  g_autoptr(GVariant) data = NULL;
+  g_autoptr(GVariant) user_id_var = NULL;
+  guint8 finger_id;
+
+  fp_info ("[elanmoc2] New delete operation");
+
+  fpi_device_get_delete_data (device, &print);
+  g_object_get (print, "fpi-data", &data, NULL);
+
+  if (!g_variant_check_format_string (data, "(y@ay)", FALSE))
+    {
+      fpi_device_delete_complete (device,
+                                  fpi_device_error_new (FP_DEVICE_ERROR_DATA_INVALID));
+      return;
+    }
+
+  g_variant_get (data, "(y@ay)", &finger_id, &user_id_var);
+
+  /* The finger_id is actually the print index on the device */
+  self->print_index = finger_id;
+  fp_info ("Deleting print at index %d", self->print_index);
+
+  self->ssm = fpi_ssm_new (device, elanmoc2_delete_run_state,
+                           DELETE_NUM_STATES);
+  fpi_ssm_start (self->ssm, elanmoc2_ssm_completed_callback);
+}
+
 static void
 elanmoc2_clear_storage_run_state (FpiSsm *ssm, FpDevice *device)
 {
@@ -1157,11 +1531,12 @@ fpi_device_elanmoc2_init (FpiDeviceElanMoC2 *self)
 }
 
 static const FpIdEntry elanmoc2_id_table[] = {
-  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c00, .driver_data = ELANMOC2_ALL_DEV},
-  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c4c, .driver_data = ELANMOC2_ALL_DEV},
-  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c5e, .driver_data = ELANMOC2_DEV_0C5E},
-  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c7c, .driver_data = ELANMOC2_ALL_DEV},
-  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c90, .driver_data = ELANMOC2_ALL_DEV},
+  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c00, .driver_data = ELANMOC2_QUIRK_NONE},
+  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c4c, .driver_data = ELANMOC2_QUIRK_NONE},
+  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c5e, .driver_data = ELANMOC2_QUIRK_FINGER_INFO_OFFSET_3 | ELANMOC2_QUIRK_NO_DELETE_BY_ID},
+  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c7c, .driver_data = ELANMOC2_QUIRK_NONE},
+  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c8a, .driver_data = ELANMOC2_QUIRK_USE_EP83_FOR_MOC},
+  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c90, .driver_data = ELANMOC2_QUIRK_NONE},
   {.vid = 0, .pid = 0, .driver_data = 0}
 };
 
@@ -1185,6 +1560,8 @@ fpi_device_elanmoc2_class_init (FpiDeviceElanMoC2Class *klass)
   dev_class->identify = elanmoc2_identify_verify;
   dev_class->verify = elanmoc2_identify_verify;
   dev_class->enroll = elanmoc2_enroll;
+  dev_class->list = elanmoc2_list;
+  dev_class->delete = elanmoc2_delete;
   dev_class->clear_storage = elanmoc2_clear_storage;
   dev_class->cancel = elanmoc2_cancel;
 

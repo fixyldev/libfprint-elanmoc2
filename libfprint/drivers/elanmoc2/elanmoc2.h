@@ -46,8 +46,8 @@
 #define ELANMOC2_EP_CMD_OUT (0x1 | FPI_USB_ENDPOINT_OUT)
 #define ELANMOC2_EP_CMD_IN (0x3 | FPI_USB_ENDPOINT_IN)
 #define ELANMOC2_EP_MOC_CMD_IN (0x4 | FPI_USB_ENDPOINT_IN)
-#define ELANMOC2_USB_SEND_TIMEOUT 10000
-#define ELANMOC2_USB_RECV_TIMEOUT 10000
+#define ELANMOC2_USB_SEND_TIMEOUT 17000
+#define ELANMOC2_USB_RECV_TIMEOUT 17000
 
 // Response codes
 #define ELANMOC2_RESP_MOVE_DOWN 0x41
@@ -59,9 +59,17 @@
 #define ELANMOC2_RESP_NOT_ENROLLED 0xfd
 #define ELANMOC2_RESP_NOT_ENOUGH_SURFACE 0xfe
 
-// Currently only one device is supported, but I'd like to future-proof this driver for any new contributions.
-#define ELANMOC2_ALL_DEV 0
-#define ELANMOC2_DEV_0C5E (1 << 0)
+/* Quirk flags - can be combined with bitwise OR for devices with multiple quirks */
+#define ELANMOC2_QUIRK_NONE                  0
+
+/* Use endpoint 0x83 for MOC command responses instead of 0x84 */
+#define ELANMOC2_QUIRK_USE_EP83_FOR_MOC      (1 << 0)
+
+/* Finger info response has 3-byte header instead of 2-byte header */
+#define ELANMOC2_QUIRK_FINGER_INFO_OFFSET_3  (1 << 1)
+
+/* Device does not support delete-by-id command, use delete-by-userid instead */
+#define ELANMOC2_QUIRK_NO_DELETE_BY_ID       (1 << 2)
 
 // Subtract the 2-byte header
 #define ELANMOC2_USER_ID_MAX_LEN (cmd_finger_info.in_len - 2)
@@ -76,7 +84,6 @@ typedef struct elanmoc2_cmd
   int            out_len;
   int            in_len;
   int            ep_in;
-  unsigned short devices;
   gboolean       is_cancellable;
   gboolean       ssm_not_required;
 } Elanmoc2Cmd;
@@ -154,6 +161,13 @@ static const Elanmoc2Cmd cmd_delete = {
   .ep_in = ELANMOC2_EP_CMD_IN,
 };
 
+static const Elanmoc2Cmd cmd_delete_by_id = {
+  .cmd = {0xff, 0x05},
+  .out_len = 5,
+  .in_len = 2,
+  .ep_in = ELANMOC2_EP_CMD_IN,
+};
+
 static const Elanmoc2Cmd cmd_wipe_sensor = {
   .cmd = {0xff, 0x99},
   .out_len = 3,
@@ -192,4 +206,20 @@ enum ClearStorageStates {
   CLEAR_STORAGE_GET_NUM_ENROLLED,
   CLEAR_STORAGE_CHECK_NUM_ENROLLED,
   CLEAR_STORAGE_NUM_STATES
+};
+
+enum ListStates {
+  LIST_GET_NUM_ENROLLED,
+  LIST_CHECK_NUM_ENROLLED,
+  LIST_GET_FINGER_INFO,
+  LIST_CHECK_FINGER_INFO,
+  LIST_NUM_STATES
+};
+
+enum DeleteStates {
+  DELETE_GET_FINGER_INFO,
+  DELETE_CHECK_FINGER_INFO,
+  DELETE_DELETE,
+  DELETE_CHECK_DELETED,
+  DELETE_NUM_STATES
 };

@@ -38,9 +38,10 @@ jobs:
         uses: vufa/arch-makepkg-action@master
         with:
           before: >
-            sudo pacman -Sy --noconfirm reflector &&
-            sudo reflector --latest 10 --protocol https --sort rate --save /etc/pacman.d/mirrorlist &&
-            sudo pacman -Syy
+            sudo sed -i '/\[community\]/,/Include/d' /etc/pacman.conf &&
+            sudo curl -o /etc/pacman.d/mirrorlist 'https://archlinux.org/mirrorlist/?country=US&protocol=https&use_mirror_status=on' &&
+            sudo sed -i 's/^#Server/Server/' /etc/pacman.d/mirrorlist &&
+            sudo pacman -Syy --noconfirm
           packages: >
             meson
             ninja

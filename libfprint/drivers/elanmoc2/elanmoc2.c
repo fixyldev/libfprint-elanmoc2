@@ -1533,7 +1533,7 @@ fpi_device_elanmoc2_init (FpiDeviceElanMoC2 *self)
 static const FpIdEntry elanmoc2_id_table[] = {
   {.vid = ELANMOC2_VEND_ID, .pid = 0x0c00, .driver_data = ELANMOC2_QUIRK_NONE},
   {.vid = ELANMOC2_VEND_ID, .pid = 0x0c4c, .driver_data = ELANMOC2_QUIRK_NONE},
-  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c5a, .driver_data = ELANMOC2_QUIRK_NONE}, // Surface Laptop Go 1 - NEEDS VALIDATION
+  {.vid = ELANMOC2_VEND_ID, .pid = 0x0c5a, .driver_data = ELANMOC2_QUIRK_USE_EP83_FOR_MOC}, // Surface Laptop Go 1
   {.vid = ELANMOC2_VEND_ID, .pid = 0x0c5e, .driver_data = ELANMOC2_QUIRK_FINGER_INFO_OFFSET_3 | ELANMOC2_QUIRK_NO_DELETE_BY_ID},
   {.vid = ELANMOC2_VEND_ID, .pid = 0x0c7c, .driver_data = ELANMOC2_QUIRK_NONE},
   {.vid = ELANMOC2_VEND_ID, .pid = 0x0c80, .driver_data = ELANMOC2_QUIRK_USE_EP83_FOR_MOC}, // Surface Laptop Go 2

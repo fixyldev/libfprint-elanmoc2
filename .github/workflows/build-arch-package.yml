@@ -1,0 +1,60 @@
+name: Build Arch Package
+
+on:
+  push:
+    branches:
+      - elanmoc2
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PKGBUILD repository
+        uses: actions/checkout@v4
+        with:
+          repository: xerootg/libfprint-elanmoc2-slg3-git
+          ref: master
+
+      - name: Get version info
+        id: version
+        run: |
+          COMMIT_SHORT=$(echo "${{ github.sha }}" | cut -c1-8)
+          PKGVER="1.94.0+${COMMIT_SHORT}"
+          echo "commit_short=${COMMIT_SHORT}" >> $GITHUB_OUTPUT
+          echo "pkgver=${PKGVER}" >> $GITHUB_OUTPUT
+          echo "date=$(date +'%Y%m%d')" >> $GITHUB_OUTPUT
+
+      - name: Update PKGBUILD version
+        run: |
+          sed -i "s/^pkgver=.*/pkgver=${{ steps.version.outputs.pkgver }}/" PKGBUILD
+          cat PKGBUILD
+
+      - name: Update .SRCINFO version
+        run: |
+          sed -i "s/pkgver = .*/pkgver = ${{ steps.version.outputs.pkgver }}/" .SRCINFO
+          cat .SRCINFO
+
+      - name: Build archlinux package
+        uses: vufa/arch-makepkg-action@master
+        with:
+          packages: >
+            meson
+            ninja
+          scripts: "makepkg -s --noconfirm --skipinteg"
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ steps.version.outputs.date }}-${{ steps.version.outputs.commit_short }}
+          name: Build ${{ steps.version.outputs.date }} (${{ steps.version.outputs.commit_short }})
+          body: |
+            Automated build from commit ${{ github.sha }}
+            
+            Branch: elanmoc2
+            Commit: ${{ github.sha }}
+            Package Version: ${{ steps.version.outputs.pkgver }}
+          files: "*.pkg.tar.*"
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

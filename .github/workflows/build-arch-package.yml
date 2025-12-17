@@ -37,6 +37,10 @@ jobs:
       - name: Build archlinux package
         uses: vufa/arch-makepkg-action@master
         with:
+          before: >
+            sudo pacman -Sy --noconfirm reflector &&
+            sudo reflector --latest 10 --protocol https --sort rate --save /etc/pacman.d/mirrorlist &&
+            sudo pacman -Syy
           packages: >
             meson
             ninja

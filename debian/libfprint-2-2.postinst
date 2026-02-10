@@ -57,8 +57,10 @@ if [ "$1" = "configure" -o "$1" = "upgrade" ] && command -V udevadm >/dev/null 2
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0571 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0582 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0583 || true
+	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0584 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0586 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0587 || true
+	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0588 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=05a1 || true
 	udevadm trigger --action=add --attr-match=idVendor=04f3 --attr-match=idProduct=0903 || true
 	udevadm trigger --action=add --attr-match=idVendor=04f3 --attr-match=idProduct=0907 || true
@@ -132,15 +134,21 @@ if [ "$1" = "configure" -o "$1" = "upgrade" ] && command -V udevadm >/dev/null 2
 	udevadm trigger --action=add --attr-match=idVendor=04f3 --attr-match=idProduct=0c9d || true
 	udevadm trigger --action=add --attr-match=idVendor=04f3 --attr-match=idProduct=0c9f || true
 	udevadm trigger --action=add --attr-match=idVendor=04f3 --attr-match=idProduct=0ca3 || true
+	udevadm trigger --action=add --attr-match=idVendor=04f3 --attr-match=idProduct=0ca7 || true
+	udevadm trigger --action=add --attr-match=idVendor=04f3 --attr-match=idProduct=0ca8 || true
+	udevadm trigger --action=add --attr-match=idVendor=04f3 --attr-match=idProduct=0cb0 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0603 || true
 	udevadm trigger --action=add --attr-match=idVendor=2808 --attr-match=idProduct=9e48 || true
 	udevadm trigger --action=add --attr-match=idVendor=2808 --attr-match=idProduct=d979 || true
+	udevadm trigger --action=add --attr-match=idVendor=2808 --attr-match=idProduct=a27a || true
 	udevadm trigger --action=add --attr-match=idVendor=2808 --attr-match=idProduct=a959 || true
 	udevadm trigger --action=add --attr-match=idVendor=2808 --attr-match=idProduct=a99a || true
 	udevadm trigger --action=add --attr-match=idVendor=2808 --attr-match=idProduct=a57a || true
 	udevadm trigger --action=add --attr-match=idVendor=2808 --attr-match=idProduct=a78a || true
+	udevadm trigger --action=add --attr-match=idVendor=2808 --attr-match=idProduct=1579 || true
 	udevadm trigger --action=add --attr-match=idVendor=10a5 --attr-match=idProduct=ffe0 || true
 	udevadm trigger --action=add --attr-match=idVendor=10a5 --attr-match=idProduct=a305 || true
+	udevadm trigger --action=add --attr-match=idVendor=10a5 --attr-match=idProduct=a306 || true
 	udevadm trigger --action=add --attr-match=idVendor=10a5 --attr-match=idProduct=da04 || true
 	udevadm trigger --action=add --attr-match=idVendor=10a5 --attr-match=idProduct=d805 || true
 	udevadm trigger --action=add --attr-match=idVendor=10a5 --attr-match=idProduct=d205 || true
@@ -179,14 +187,17 @@ if [ "$1" = "configure" -o "$1" = "upgrade" ] && command -V udevadm >/dev/null 2
 	udevadm trigger --action=add --attr-match=idVendor=27c6 --attr-match=idProduct=6a94 || true
 	udevadm trigger --action=add --attr-match=idVendor=27c6 --attr-match=idProduct=6512 || true
 	udevadm trigger --action=add --attr-match=idVendor=27c6 --attr-match=idProduct=689a || true
+	udevadm trigger --action=add --attr-match=idVendor=27c6 --attr-match=idProduct=66a9 || true
 	udevadm trigger --action=add --attr-match=idVendor=298d --attr-match=idProduct=1010 || true
 	udevadm trigger --action=add --attr-match=idVendor=0bda --attr-match=idProduct=5813 || true
 	udevadm trigger --action=add --attr-match=idVendor=0bda --attr-match=idProduct=5816 || true
+	udevadm trigger --action=add --attr-match=idVendor=2541 --attr-match=idProduct=fa03 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00bd || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00c2 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00c4 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00c6 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00df || true
+	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00e9 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00f0 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00f9 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00fc || true
@@ -196,16 +207,21 @@ if [ "$1" = "configure" -o "$1" = "upgrade" ] && command -V udevadm >/dev/null 2
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0106 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0107 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0108 || true
+	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0109 || true
+	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=010a || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0123 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0124 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0126 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0129 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=015f || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0168 || true
+	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0169 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=016c || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0173 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=0174 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=019d || true
+	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=019f || true
+	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=01a0 || true
 	udevadm trigger --action=add --attr-match=idVendor=147e --attr-match=idProduct=2016 || true
 	udevadm trigger --action=add --attr-match=idVendor=147e --attr-match=idProduct=1000 || true
 	udevadm trigger --action=add --attr-match=idVendor=147e --attr-match=idProduct=1001 || true
@@ -277,7 +293,6 @@ if [ "$1" = "configure" -o "$1" = "upgrade" ] && command -V udevadm >/dev/null 2
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00dc || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00e4 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00e7 || true
-	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00e9 || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00fd || true
 	udevadm trigger --action=add --attr-match=idVendor=06cb --attr-match=idProduct=00ff || true
 	udevadm trigger --action=add --attr-match=idVendor=0a5c --attr-match=idProduct=5801 || true
@@ -321,7 +336,6 @@ if [ "$1" = "configure" -o "$1" = "upgrade" ] && command -V udevadm >/dev/null 2
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0300 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0575 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0576 || true
-	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0584 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=0577 || true
 	udevadm trigger --action=add --attr-match=idVendor=1c7a --attr-match=idProduct=057e || true
 	udevadm trigger --action=add --attr-match=idVendor=2541 --attr-match=idProduct=0236 || true

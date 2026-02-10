@@ -1,9 +1,11 @@
-libfprint (1:1.94.10+tod1-1) UNRELEASED; urgency=medium
+libfprint (1:1.94.10+tod1-0ubuntu1) UNRELEASED; urgency=medium
 
   * New upstream release
   * debian/libfprint-2-2.postinst: Devices triggers updated
+  * debian/copyright: Update to readable DEP-5 format
+  * debian/control: B-D on gobject-introspection
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 10 Feb 2026 05:05:53 +0100
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 10 Feb 2026 05:11:19 +0100
 
 libfprint (1:1.94.9+tod1-1) plucky; urgency=medium
 

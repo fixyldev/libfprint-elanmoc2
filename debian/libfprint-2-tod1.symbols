@@ -2,6 +2,7 @@ libfprint-2-tod.so.1 libfprint-2-tod1 #MINVER#
  LIBFPRINT_TOD_1.0.0@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  LIBFPRINT_TOD_1_1.92@LIBFPRINT_TOD_1_1.92 1:1.94.1+tod1
  LIBFPRINT_TOD_1_1.94@LIBFPRINT_TOD_1_1.94 1:1.94.1+tod1
+ LIBFPRINT_TOD_1_1.95@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
  fpi_assemble_frames@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_assemble_lines@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_reader_dup_data@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
@@ -110,6 +111,8 @@ libfprint-2-tod.so.1 libfprint-2-tod1 #MINVER#
  fpi_byte_writer_put_uint8@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_writer_reset@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_writer_reset_and_get_data@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
+ fpi_dbg_hex_dump_bytes@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_dbg_hex_dump_gbytes@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
  fpi_device_action_error@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_device_action_get_type@LIBFPRINT_TOD_1.0.0 1:1.90.3+tod1
  fpi_device_action_is_cancelled@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
@@ -149,6 +152,7 @@ libfprint-2-tod.so.1 libfprint-2-tod1 #MINVER#
  fpi_device_resume_complete@LIBFPRINT_TOD_1_1.94 1:1.94.1+tod1
  fpi_device_retry_new@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_device_retry_new_msg@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
+ fpi_device_sdcp_verification_flags_get_type@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
  fpi_device_set_nr_enroll_stages@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_device_set_scan_type@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_device_suspend@LIBFPRINT_TOD_1_1.94 1:1.94.5+tod1
@@ -183,6 +187,38 @@ libfprint-2-tod.so.1 libfprint-2-tod1 #MINVER#
  fpi_print_set_device_stored@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_print_set_type@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_print_type_get_type@LIBFPRINT_TOD_1.0.0 1:1.90.3+tod1
+ fpi_sdcp_claim_copy@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_claim_free@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_claim_get_type@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_claim_new@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_connect@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_connect_complete@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_enroll@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_enroll_commit@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_enroll_commit_complete@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_get_application_secret@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_get_connect_data@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_get_identify_data@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_get_print_id@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_get_reconnect_data@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_identify@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_identify_complete@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_identify_retry@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_list@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_list_complete@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_open@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_open_complete@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_reconnect@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_reconnect_complete@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_set_application_secret@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_set_identify_data@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_device_set_print_id@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_generate_enrollment_id@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_generate_host_key@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_generate_random@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_verify_connect@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_verify_identify@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
+ fpi_sdcp_verify_reconnect@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
  fpi_spi_transfer_get_type@LIBFPRINT_TOD_1_1.92 1:1.94.1+tod1
  fpi_spi_transfer_new@LIBFPRINT_TOD_1_1.92 1:1.94.1+tod1
  fpi_spi_transfer_read@LIBFPRINT_TOD_1_1.92 1:1.94.1+tod1

@@ -91,4 +91,5 @@ libfprint-2.so.2 libfprint-2-2 #MINVER#
  fp_print_set_finger@LIBFPRINT_2.0.0 1:1.90.1
  fp_print_set_username@LIBFPRINT_2.0.0 1:1.90.1
  fp_scan_type_get_type@LIBFPRINT_2.0.0 1:1.90.1
+ fp_sdcp_device_get_type@LIBFPRINT_2.0.0 1:1.95.0+tod1
  fp_temperature_get_type@LIBFPRINT_2.0.0 1:1.94.1

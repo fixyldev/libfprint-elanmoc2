@@ -21,6 +21,7 @@ libfprint_private_sources = [
     'fpi-device.c',
     'fpi-image-device.c',
     'fpi-image.c',
+    'fpi-log.c',
     'fpi-print.c',
     'fpi-ssm.c',
     'fpi-usb-transfer.c',
@@ -47,8 +48,8 @@ libfprint_private_headers = [
     'fpi-log.h',
     'fpi-minutiae.h',
     'fpi-print.h',
-    'fpi-usb-transfer.h',
     'fpi-ssm.h',
+    'fpi-usb-transfer.h',
 ] + spi_headers
 
 nbis_sources = [
@@ -127,6 +128,8 @@ driver_sources = {
         [ 'drivers/egis0570.c' ],
     'egismoc' :
         [ 'drivers/egismoc/egismoc.c' ],
+    'egis_etu905' :
+        [ 'drivers/egismoc/egis_etu905.c' ],
     'vfs0050' :
         [ 'drivers/vfs0050.c' ],
     'elan' :
@@ -143,6 +146,8 @@ driver_sources = {
         [ 'drivers/virtual-device.c' ],
     'virtual_device_storage' :
         [ 'drivers/virtual-device-storage.c' ],
+    'virtual_sdcp' :
+        [ 'drivers/virtual-sdcp.c' ],
     'synaptics' :
         [ 'drivers/synaptics/synaptics.c', 'drivers/synaptics/bmkt_message.c' ],
     'goodixmoc' :
@@ -164,6 +169,8 @@ helper_sources = {
         [ 'drivers/aes3k.c' ],
     'openssl' :
         [ ],
+    'sdcp' :
+        [ ],
     'udev' :
         [ ],
     'virtual' :
@@ -179,6 +186,29 @@ foreach helper : driver_helpers
     drivers_sources += helper_sources[helper]
 endforeach
 
+subdir('sdcp')
+if 'sdcp' in driver_helpers
+    libfprint_sources += [
+        'fp-sdcp-device.c',
+    ]
+    libfprint_private_sources += [
+        'fpi-sdcp.c',
+        'fpi-sdcp-device.c',
+    ]
+    libfprint_public_headers += [
+        'fp-sdcp-device.h',
+    ]
+    libfprint_private_headers += [
+        'fpi-sdcp.h',
+        'fpi-sdcp-device.h',
+    ]
+
+    if not get_option('tod')
+        libfprint_private_sources += [
+            sdcp_truststore_resource_c,
+        ]
+    endif
+endif
 
 fp_enums = gnome.mkenums_simple('fp-enums',
     sources: libfprint_public_headers,
@@ -255,6 +285,7 @@ libnbis = static_library('nbis',
         '-Wno-discarded-qualifiers',
         '-Wno-array-bounds',
         '-Wno-array-parameter',
+        '-Wno-unused-but-set-variable',
     ]),
     install: false)
 

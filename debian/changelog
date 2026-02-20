@@ -1,4 +1,4 @@
-libfprint (1:1.95.0+tod1-0ubuntu1) UNRELEASED; urgency=medium
+libfprint (1:1.95.0+tod1-0ubuntu1) resolute; urgency=medium
 
   * New upstream release:
     - Add driver for egis_etu905: 1c7a:05ae fingerprint reader
@@ -7,7 +7,7 @@ libfprint (1:1.95.0+tod1-0ubuntu1) UNRELEASED; urgency=medium
   * debian/libfprint-2-tod1.symbols: Update with new drivers API symbols
   * debian/libfprint-2-2.symbols: Update
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Fri, 20 Feb 2026 14:30:48 +0100
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Fri, 20 Feb 2026 14:34:20 +0100
 
 libfprint (1:1.94.10+tod1-0ubuntu1) resolute; urgency=medium
 

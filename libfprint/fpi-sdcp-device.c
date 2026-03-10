@@ -36,94 +36,6 @@
  * Internal SDCP handling routines. See #FpSdcpDevice for public routines.
  */
 
-
-G_DEFINE_BOXED_TYPE (FpiSdcpClaim, fpi_sdcp_claim, fpi_sdcp_claim_copy, fpi_sdcp_claim_free)
-
-/**
- * fpi_sdcp_claim_new:
- *
- * Create an empty #FpiSdcpClaim to provide to the base class.
- *
- * Returns: (transfer full): A newly created #FpiSdcpClaim
- */
-FpiSdcpClaim *
-fpi_sdcp_claim_new (void)
-{
-  FpiSdcpClaim *res = NULL;
-
-  res = g_new0 (FpiSdcpClaim, 1);
-
-  res->master_secret_label    = SDCP_DEFAULT_LABEL_MASTER_SECRET;
-  res->application_keys_label = SDCP_DEFAULT_LABEL_APPLICATION_KEYS;
-  res->connect_label          = SDCP_DEFAULT_LABEL_CONNECT;
-  res->reconnect_label        = SDCP_DEFAULT_LABEL_RECONNECT;
-  res->enroll_label           = SDCP_DEFAULT_LABEL_ENROLL;
-  res->identify_label         = SDCP_DEFAULT_LABEL_IDENTIFY;
-  res->sample_label           = SDCP_DEFAULT_LABEL_SAMPLE;
-
-  return res;
-}
-
-/**
- * fpi_sdcp_claim_free:
- * @claim: a #FpiSdcpClaim
- *
- * Release the memory used by an #FpiSdcpClaim.
- */
-void
-fpi_sdcp_claim_free (FpiSdcpClaim *claim)
-{
-  g_return_if_fail (claim);
-
-  g_clear_pointer (&claim->model_certificate, g_bytes_unref);
-  g_clear_pointer (&claim->device_public_key, g_bytes_unref);
-  g_clear_pointer (&claim->firmware_public_key, g_bytes_unref);
-  g_clear_pointer (&claim->firmware_hash, g_bytes_unref);
-  g_clear_pointer (&claim->model_signature, g_bytes_unref);
-  g_clear_pointer (&claim->device_signature, g_bytes_unref);
-
-  g_free (claim);
-}
-
-/**
- * fpi_sdcp_claim_copy:
- * @other: The #FpiSdcpClaim to copy
- *
- * Create a (shallow) copy of a #FpiSdcpClaim.
- *
- * Returns: (transfer full): A newly created #FpiSdcpClaim
- */
-FpiSdcpClaim *
-fpi_sdcp_claim_copy (FpiSdcpClaim *other)
-{
-  FpiSdcpClaim *res = NULL;
-
-  res = fpi_sdcp_claim_new ();
-
-  res->master_secret_label    = other->master_secret_label;
-  res->application_keys_label = other->application_keys_label;
-  res->connect_label          = other->connect_label;
-  res->reconnect_label        = other->reconnect_label;
-  res->enroll_label           = other->enroll_label;
-  res->identify_label         = other->identify_label;
-  res->sample_label           = other->sample_label;
-
-  if (other->model_certificate)
-    res->model_certificate = g_bytes_ref (other->model_certificate);
-  if (other->device_public_key)
-    res->device_public_key = g_bytes_ref (other->device_public_key);
-  if (other->firmware_public_key)
-    res->firmware_public_key = g_bytes_ref (other->firmware_public_key);
-  if (other->firmware_hash)
-    res->firmware_hash = g_bytes_ref (other->firmware_hash);
-  if (other->model_signature)
-    res->model_signature = g_bytes_ref (other->model_signature);
-  if (other->device_signature)
-    res->device_signature = g_bytes_ref (other->device_signature);
-
-  return res;
-}
-
 /* Manually redefine what G_DEFINE_* macro does */
 static inline gpointer
 fp_sdcp_device_get_instance_private (FpSdcpDevice *self)
@@ -163,22 +75,43 @@ static const gchar test_identify_nonce[] = {
 
 /* Internal functions of FpSdcpDevice */
 
-void
-fpi_sdcp_device_get_application_secret (FpSdcpDevice *self,
-                                        GBytes      **application_secret)
+/**
+ * fpi_sdcp_device_get_application_secret:
+ * @self: a #FpSdcpDevice fingerprint device
+ *
+ * Returns the SDCP application secret derived during the connect phase.
+ * This is the shared symmetric secret established via ECDH key agreement
+ * and used as the HMAC key for all subsequent SDCP MAC operations
+ * (reconnect, identify, enrollment ID derivation).
+ *
+ * This function is intended mostly for testing purposes.
+ *
+ * Returns: (transfer full): A #GBytes containing the application secret,
+ *   or %NULL if no SDCP session has been established yet. The caller owns
+ *   the returned value and must call g_bytes_unref() when done.
+ */
+GBytes *
+fpi_sdcp_device_get_application_secret (FpSdcpDevice *self)
 {
   GBytes *data = NULL;
-
-  g_return_if_fail (*application_secret == NULL);
 
   g_object_get (G_OBJECT (self), "sdcp-data", &data, NULL);
 
   if (!data)
-    return;
+    return NULL;
 
-  *application_secret = g_steal_pointer (&data);
+  return g_steal_pointer (&data);
 }
 
+/**
+ * fpi_sdcp_device_set_application_secret:
+ * @self: a #FpSdcpDevice fingerprint device
+ * @application_secret: (transfer none): A #GBytes containing the application secret
+ *
+ * Stores the SDCP application secret for the current session.
+ * This is called internally by the base class after a successful connect.
+ * It should not be called by drivers directly.
+ */
 void
 fpi_sdcp_device_set_application_secret (FpSdcpDevice *self,
                                         GBytes       *application_secret)
@@ -210,7 +143,7 @@ fpi_sdcp_device_connect (FpSdcpDevice *self)
   g_clear_pointer (&priv->host_public_key, g_bytes_unref);
   g_clear_pointer (&priv->host_random, g_bytes_unref);
 
-  if (g_strcmp0 (g_getenv ("FP_DEVICE_EMULATION"), "1") != 0)
+  if (!fpi_device_emulation_mode_enabled (FP_DEVICE (self)))
     {
       /* SDCP Connect: 3.i. Generate host ephemeral ECDH key pair */;
       if (!fpi_sdcp_generate_host_key (&priv->host_private_key,
@@ -256,7 +189,7 @@ fpi_sdcp_device_reconnect (FpSdcpDevice *self)
 
   g_clear_pointer (&priv->reconnect_random, g_bytes_unref);
 
-  if (g_strcmp0 (g_getenv ("FP_DEVICE_EMULATION"), "1") != 0)
+  if (!fpi_device_emulation_mode_enabled (FP_DEVICE (self)))
     {
       /* SDCP Reconnect: 2.i. Generate host random */
       priv->reconnect_random = fpi_sdcp_generate_random (&error);
@@ -300,7 +233,7 @@ fpi_sdcp_device_enroll (FpSdcpDevice *self)
 
   g_return_if_fail (FP_IS_SDCP_DEVICE (self));
   g_return_if_fail (fpi_device_get_current_action (FP_DEVICE (self)) == FPI_DEVICE_ACTION_ENROLL);
-  fpi_sdcp_device_get_application_secret (self, &application_secret);
+  application_secret = fpi_sdcp_device_get_application_secret (self);
   g_return_if_fail (application_secret != NULL);
 
   fpi_device_get_enroll_data (FP_DEVICE (self), &print);
@@ -324,12 +257,12 @@ fpi_sdcp_device_identify (FpSdcpDevice *self)
   g_return_if_fail (FP_IS_SDCP_DEVICE (self));
   action = fpi_device_get_current_action (FP_DEVICE (self));
   g_return_if_fail (action == FPI_DEVICE_ACTION_IDENTIFY || action == FPI_DEVICE_ACTION_VERIFY);
-  fpi_sdcp_device_get_application_secret (self, &application_secret);
+  application_secret = fpi_sdcp_device_get_application_secret (self);
   g_return_if_fail (application_secret != NULL);
 
   g_clear_pointer (&priv->identify_nonce, g_bytes_unref);
 
-  if (g_strcmp0 (g_getenv ("FP_DEVICE_EMULATION"), "1") != 0)
+  if (!fpi_device_emulation_mode_enabled (FP_DEVICE (self)))
     {
       /* Generate a new nonce. */
       priv->identify_nonce = fpi_sdcp_generate_random (&error);
@@ -367,26 +300,26 @@ fpi_sdcp_device_open_complete (FpSdcpDevice *self,
 
   g_autoptr(GBytes) application_secret = NULL;
 
-  if (!error)
-    {
-      fpi_sdcp_device_get_application_secret (self, &application_secret);
-
-      /* Try a reconnect if implemented and we already have an application_secret */
-      if (cls->reconnect && application_secret)
-        fpi_sdcp_device_reconnect (self);
-
-      /* Connect if we don't already have an application_secret */
-      else if (!application_secret)
-        fpi_sdcp_device_connect (self);
-
-      /* Complete open if we are already connected */
-      else
-        fpi_device_open_complete (FP_DEVICE (self), NULL);
-    }
-  else
+  if (error)
     {
       fpi_device_open_complete (FP_DEVICE (self), error);
+      return;
     }
+
+
+  application_secret = fpi_sdcp_device_get_application_secret (self);
+
+  /* Try a reconnect if implemented and we already have an application_secret */
+  if (cls->reconnect && application_secret)
+    fpi_sdcp_device_reconnect (self);
+
+  /* Connect if we don't already have an application_secret */
+  else if (!application_secret)
+    fpi_sdcp_device_connect (self);
+
+  /* Complete open if we are already connected */
+  else
+    fpi_device_open_complete (FP_DEVICE (self), error);
 }
 
 /**
@@ -545,14 +478,15 @@ fpi_sdcp_device_connect_complete (FpSdcpDevice *self,
     }
 
   /* Verify connect and store the application_secret */
-  if (!fpi_sdcp_verify_connect (priv->host_private_key,
-                                priv->host_random,
-                                device_random,
-                                claim,
-                                mac,
-                                cls->verification_flags,
-                                &application_secret,
-                                &error))
+  application_secret = fpi_sdcp_verify_connect (priv->host_private_key,
+                                                priv->host_random,
+                                                device_random,
+                                                claim,
+                                                mac,
+                                                cls->get_ca_store ? cls->get_ca_store (self) : NULL,
+                                                cls->verification_flags,
+                                                &error);
+  if (!application_secret)
     {
       fpi_device_open_complete (FP_DEVICE (self),
                                 fpi_device_error_new_msg (FP_DEVICE_ERROR_UNTRUSTED,
@@ -567,13 +501,13 @@ fpi_sdcp_device_connect_complete (FpSdcpDevice *self,
   /* Store per-session labels from the claim for post-connect operations */
   priv->reconnect_label = claim->reconnect_label ?
                           claim->reconnect_label :
-                          SDCP_DEFAULT_LABEL_RECONNECT;
+                          FPI_SDCP_DEFAULT_LABEL_RECONNECT;
   priv->identify_label  = claim->identify_label ?
                           claim->identify_label :
-                          SDCP_DEFAULT_LABEL_IDENTIFY;
+                          FPI_SDCP_DEFAULT_LABEL_IDENTIFY;
   priv->enroll_label    = claim->enroll_label ?
                           claim->enroll_label :
-                          SDCP_DEFAULT_LABEL_ENROLL;
+                          FPI_SDCP_DEFAULT_LABEL_ENROLL;
 
   /* Clear no longer needed private data */
   g_clear_pointer (&priv->host_private_key, g_bytes_unref);
@@ -598,7 +532,6 @@ fpi_sdcp_device_reconnect_complete (FpSdcpDevice *self,
 {
   FpSdcpDevicePrivate *priv = fp_sdcp_device_get_instance_private (self);
 
-  g_autoptr(GBytes) application_secret = NULL;
   FpiDeviceAction action;
 
   action = fpi_device_get_current_action (FP_DEVICE (self));
@@ -614,12 +547,18 @@ fpi_sdcp_device_reconnect_complete (FpSdcpDevice *self,
           g_clear_pointer (&mac, g_bytes_unref);
         }
 
+      fp_warn ("SDCP Reconnect failed with error: %s. Falling back to full connect.",
+               error->message);
+      g_clear_error (&error);
+
       /* Silently try a normal connect instead. */
       fpi_sdcp_device_connect (self);
     }
   else if (mac)
     {
-      fpi_sdcp_device_get_application_secret (self, &application_secret);
+      g_autoptr(GBytes) application_secret = NULL;
+
+      application_secret = fpi_sdcp_device_get_application_secret (self);
 
       if (fpi_sdcp_verify_reconnect (application_secret,
                                      priv->reconnect_label,
@@ -631,7 +570,9 @@ fpi_sdcp_device_reconnect_complete (FpSdcpDevice *self,
         }
       else
         {
-          fp_dbg ("SDCP Reconnect failed; doing a full connect.");
+          fp_dbg ("SDCP Reconnect failed: %s; doing a full connect",
+                  error->message);
+          g_clear_error (&error);
           fpi_sdcp_device_connect (self);
         }
     }
@@ -696,7 +637,7 @@ fpi_sdcp_device_list_complete (FpSdcpDevice *self,
       FpPrint *print = fp_print_new (FP_DEVICE (self));
       fpi_print_set_type (print, FPI_PRINT_SDCP);
       fpi_print_set_device_stored (print, FALSE);
-      fpi_sdcp_device_set_print_id (print, g_ptr_array_index (ids, i));
+      fpi_print_sdcp_set_id (print, g_ptr_array_index (ids, i));
       g_ptr_array_add (prints, g_object_ref_sink (print));
     }
 
@@ -736,7 +677,7 @@ fpi_sdcp_device_enroll_commit (FpSdcpDevice *self,
   g_return_if_fail (nonce != NULL);
 
   fpi_device_get_enroll_data (FP_DEVICE (self), &print);
-  fpi_sdcp_device_get_application_secret (self, &application_secret);
+  application_secret = fpi_sdcp_device_get_application_secret (self);
 
   id = fpi_sdcp_generate_enrollment_id (application_secret, priv->enroll_label, nonce, &error);
   if (!id || error)
@@ -751,7 +692,7 @@ fpi_sdcp_device_enroll_commit (FpSdcpDevice *self,
   fpi_print_set_device_stored (print, FALSE);
 
   /* Attach the ID to the print */
-  fpi_sdcp_device_set_print_id (print, id);
+  fpi_print_sdcp_set_id (print, id);
 
   cls->enroll_commit (self, id);
 
@@ -784,7 +725,7 @@ fpi_sdcp_device_enroll_commit_complete (FpSdcpDevice *self,
 
   fpi_device_get_enroll_data (FP_DEVICE (self), &print);
 
-  fpi_sdcp_device_get_print_id (print, &id);
+  id = fpi_print_sdcp_get_id (print);
   if (!id)
     {
       g_error ("Inconsistent state; the print must have the enrolled ID attached at this point");
@@ -863,8 +804,8 @@ fpi_sdcp_device_identify_complete (FpSdcpDevice *self,
     }
 
   /* No error and no valid id/mac provided means that there was no match from the device */
-  if (!id || !mac || g_bytes_get_size (id) != SDCP_ENROLLMENT_ID_SIZE ||
-      g_bytes_get_size (mac) != SDCP_MAC_SIZE)
+  if (!id || !mac || g_bytes_get_size (id) != FPI_SDCP_ENROLLMENT_ID_SIZE ||
+      g_bytes_get_size (mac) != FPI_SDCP_MAC_SIZE)
     {
       g_clear_pointer (&priv->identify_nonce, g_bytes_unref);
       if (action == FPI_DEVICE_ACTION_VERIFY)
@@ -880,7 +821,7 @@ fpi_sdcp_device_identify_complete (FpSdcpDevice *self,
       return;
     }
 
-  fpi_sdcp_device_get_application_secret (self, &application_secret);
+  application_secret = fpi_sdcp_device_get_application_secret (self);
 
   if (!fpi_sdcp_verify_identify (application_secret,
                                  priv->identify_label,
@@ -904,7 +845,7 @@ fpi_sdcp_device_identify_complete (FpSdcpDevice *self,
   fpi_print_set_device_stored (identified_print, FALSE);
 
   /* Attach the ID to the print */
-  fpi_sdcp_device_set_print_id (identified_print, id);
+  fpi_print_sdcp_set_id (identified_print, id);
 
 
   /* The surrounding API expects a match/no-match against a given set. */
@@ -946,70 +887,6 @@ fpi_sdcp_device_identify_complete (FpSdcpDevice *self,
     }
 }
 
-/**
- * fpi_sdcp_device_get_print_id:
- * @print: an SDCP device #FpPrint
- * @id: (out) (transfer full): the ID gotten from the @print data
- *
- * Gets the SDCP enrollment ID from the @print data.
- *
- * The returned @id may be %NULL if the data was not set or in the wrong format.
- */
-void
-fpi_sdcp_device_get_print_id (FpPrint *print,
-                              GBytes **id)
-{
-  g_autoptr(GVariant) id_var = NULL;
-  g_autoptr(GVariant) data = NULL;
-  const guint8 *id_data;
-  gsize id_len;
-
-  g_return_if_fail (print);
-  g_return_if_fail (*id == NULL);
-
-  g_object_get (G_OBJECT (print), "fpi-data", &data, NULL);
-
-  if (!data)
-    {
-      fp_warn ("SDCP print data has not been set.");
-      return;
-    }
-
-  if (!g_variant_check_format_string (data, "(@ay)", FALSE))
-    {
-      fp_warn ("SDCP print data is not in expected format.");
-      return;
-    }
-
-  g_variant_get (data, "(@ay)", &id_var);
-
-  id_data = g_variant_get_fixed_array (id_var, &id_len, sizeof (guint8));
-
-  *id = g_bytes_new (id_data, id_len);
-}
-
-/**
- * fpi_sdcp_device_set_print_id:
- * @print: an SDCP device #FpPrint
- * @id: the ID to set in the @print data
- *
- * Sets the SDCP enrollment ID in the @print data.
- */
-void
-fpi_sdcp_device_set_print_id (FpPrint *print,
-                              GBytes  *id)
-{
-  GVariant *id_var;
-  GVariant *data;
-
-  g_return_if_fail (print);
-  g_return_if_fail (id);
-
-  id_var = g_variant_new_fixed_array (G_VARIANT_TYPE_BYTE,
-                                      g_bytes_get_data (id, NULL),
-                                      g_bytes_get_size (id),
-                                      1);
-  data = g_variant_new ("(@ay)", id_var);
-
-  g_object_set (G_OBJECT (print), "fpi-data", data, NULL);
-}
+#ifdef TOD_LIBRARY
+#include "tod/tod-fpi-sdcp-device.c"
+#endif

@@ -1,5 +1,5 @@
 project('libfprint', [ 'c', 'cpp' ],
-    version: '1.95.0+tod1',
+    version: '1.95.1+tod1',
     license: 'LGPLv2.1+',
     default_options: [
         'buildtype=debugoptimized',
@@ -28,7 +28,7 @@ if libfprint_sanitizers == ['none']
   libfprint_sanitizers = []
 endif
 
-glib_min_version = '2.68'
+glib_min_version = '2.80'
 
 glib_version_def = 'GLIB_VERSION_@0@_@1@'.format(
     glib_min_version.split('.')[0], glib_min_version.split('.')[1])
@@ -95,6 +95,8 @@ gio_dep = dependency('gio-unix-2.0', version: '>=' + glib_min_version)
 gobject_dep = dependency('gobject-2.0', version: '>=' + glib_min_version)
 gusb_dep = dependency('gusb', version: '>= 0.2.0')
 mathlib_dep = cc.find_library('m', required: false)
+
+python3 = find_program('python3')
 
 # The following dependencies are only used for tests
 sh = find_program('sh', required: true)
@@ -229,8 +231,14 @@ foreach driver : drivers
     endif
 endforeach
 
+if get_option('tod')
+    driver_helpers += [
+        'sdcp',
+        'udev',
+    ]
+endif
 
-if drivers.length() == 0 or drivers[0] == ''
+if drivers.length() == 0 or drivers[0] == '' and not get_option('tod')
     error('Cannot build libfprint without drivers, please specify a valid value for the drivers option')
 endif
 

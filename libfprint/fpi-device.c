@@ -51,7 +51,37 @@ fp_device_get_instance_private (FpDevice *self)
 }
 
 /**
+ * fpi_device_emulation_mode_enabled:
+ * @device: The #FpDevice to check
+ *
+ * Checks if the device is running in emulation mode, which is enabled by
+ * setting the FP_DEVICE_EMULATION environment variable to a '1' value.
+ * This is used by some drivers to enable special behavior for testing
+ * and development purposes.
+ */
+gboolean
+  (fpi_device_emulation_mode_enabled) (FpDevice *device)
+{
+  static gsize emulation_mode = 0;
+
+  /* FIXME: Add some build constraints to make sure this cannot ever be enabled
+   * in production, outside in the installed tests case.
+   */
+
+  /* This is a global value for now, but ideally we may support a different
+   * value per device.
+   */
+  if (g_once_init_enter (&emulation_mode))
+    g_once_init_leave (&emulation_mode,
+                       g_strcmp0 (g_getenv ("FP_DEVICE_EMULATION"), "1") == 0 ?
+                       TRUE : G_MAXSIZE);
+
+  return emulation_mode == TRUE;
+}
+
+/**
  * fpi_device_class_auto_initialize_features:
+ * @device_class: An #FpDeviceClass to initialize
  *
  * Initializes the #FpDeviceClass @features flags checking what device vfuncs
  * are implemented.
@@ -190,6 +220,7 @@ fpi_device_error_new (FpDeviceError error)
 
     case FP_DEVICE_ERROR_TOO_HOT:
       msg = "Device disabled to prevent overheating.";
+      break;
 
     case FP_DEVICE_ERROR_UNTRUSTED:
       msg = "Could not verify integrity of the device, it cannot be trusted!";
@@ -1799,7 +1830,7 @@ fpi_device_suspend_completed (FpDevice *device)
  * current action will be cancelled before the error is forwarded to the
  * application.
  *
- * It is recommended to set @error to #FP_ERROR_NOT_IMPLEMENTED.
+ * It is recommended to set @error to #FP_DEVICE_ERROR_NOT_SUPPORTED.
  */
 void
 fpi_device_suspend_complete (FpDevice *device,

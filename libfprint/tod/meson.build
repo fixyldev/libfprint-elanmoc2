@@ -35,14 +35,11 @@ libfprint_tod_private = static_library('fprint-tod-private',
 tod_sources = [
     'tod-wrappers.c',
     'tod-symbols.h',
+    sdcp_ca_store_resource,
 ]
 foreach source: libfprint_private_sources
     tod_sources += '..' / source
 endforeach
-
-if 'sdcp' in driver_helpers
-    tod_sources += sdcp_truststore_resource_c
-endif
 
 tod_symbols = files('tod-symbols.h')[0]
 if meson.version().version_compare('>=1.4')
@@ -71,6 +68,7 @@ libfprint_tod = shared_library(versioned_libname.split('lib')[1] + '-tod',
     install: true)
 
 tod_dep = declare_dependency(
+    include_directories: include_directories('..'),
     link_with: [
         libfprint_tod,
         libfprint_tod_private,

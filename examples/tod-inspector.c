@@ -17,9 +17,12 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+#include <glib-object.h>
 #include <libfprint/fprint.h>
 
 #include "libfprint/tod/tod-shared-loader.h"
+#include "libfprint/fpi-sdcp-device.h"
+#include "libfprint/fpi-image-device.h"
 #include "libfprint/fpi-device.h"
 
 static char *
@@ -122,6 +125,7 @@ main (void)
     {
       GType driver = g_array_index (shared_drivers, GType, i);
       g_autoptr(FpDeviceClass) cls = g_type_class_ref (driver);
+      GObjectClass *object_cls = G_OBJECT_CLASS (cls);
       g_autofree char *id_table = NULL;
       g_autofree char *features = NULL;
 
@@ -131,6 +135,8 @@ main (void)
       g_print ("ID: %s\n", cls->id);
       g_print ("Full Name: %s\n", cls->full_name);
       g_print ("Type: %s\n", device_type_to_string (cls->type));
+      g_print ("Type name: %s\n", g_type_name (object_cls->g_type_class.g_type));
+      g_print ("Base type: %s\n", g_type_name (g_type_parent (object_cls->g_type_class.g_type)));
       g_print ("Enroll stages: %d\n", cls->nr_enroll_stages);
       g_print ("Scan type: %s\n", scan_type_to_string (cls->scan_type));
       g_print ("Seconds to get Hot: %d\n", cls->temp_hot_seconds);
@@ -152,6 +158,37 @@ main (void)
       g_print ("  delete: %s\n", cls->delete ? "true" : "false");
       g_print ("  clear_storage: %s\n", cls->clear_storage ? "true" : "false");
       g_print ("  cancel: %s\n", cls->cancel ? "true" : "false");
+
+      if (g_type_is_a (driver, FP_TYPE_IMAGE_DEVICE))
+        {
+          FpImageDeviceClass *image_cls = FP_IMAGE_DEVICE_CLASS (cls);
+
+          g_print ("  Image bz3 threshold: %d\n", image_cls->bz3_threshold);
+          g_print ("  Image width: %d\n", image_cls->img_width);
+          g_print ("  Image height: %d\n", image_cls->img_height);
+
+          g_print ("  Image img_open: %s\n", image_cls->img_open ? "true" : "false");
+          g_print ("  Image img_close: %s\n", image_cls->img_close ? "true" : "false");
+          g_print ("  Image activate: %s\n", image_cls->activate ? "true" : "false");
+          g_print ("  Image change_state: %s\n", image_cls->change_state ? "true" : "false");
+          g_print ("  Image deactivate: %s\n", image_cls->deactivate ? "true" : "false");
+        }
+
+      if (g_type_is_a (driver, FP_TYPE_SDCP_DEVICE))
+        {
+          FpSdcpDeviceClass *sdcp_cls = FP_SDCP_DEVICE_CLASS (cls);
+          g_autofree char *verification_flags = NULL;
+
+          verification_flags = g_flags_to_string (fpi_device_sdcp_verification_flags_get_type (),
+                                                  sdcp_cls->verification_flags);
+
+          g_print ("  SDCP Verification Flags: %s\n", verification_flags);
+          g_print ("  SDCP get_ca_store: %s\n", sdcp_cls->get_ca_store ? "true" : "false");
+          g_print ("  SDCP connect: %s\n", sdcp_cls->connect ? "true" : "false");
+          g_print ("  SDCP reconnect: %s\n", sdcp_cls->reconnect ? "true" : "false");
+          g_print ("  SDCP list: %s\n", sdcp_cls->list ? "true" : "false");
+          g_print ("  SDCP enroll_commit: %s\n", sdcp_cls->enroll_commit ? "true" : "false");
+        }
 
       if (i < shared_drivers->len - 1)
         g_print ("------------\n");

@@ -895,6 +895,7 @@ egis_etu905_enroll_begin_cb (FpDevice *device,
 {
   fp_dbg ("Enroll begin callback");
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
+  FpiByteReader reader;
 
   if (error)
     {
@@ -902,17 +903,12 @@ egis_etu905_enroll_begin_cb (FpDevice *device,
       return;
     }
 
-  FpiByteReader reader;
-  gboolean read = TRUE;
 
   fpi_byte_reader_init (&reader, buffer_in, length_in);
 
-  read &= fpi_byte_reader_set_pos (&reader, EGIS_ETU905_LIST_RESPONSE_PREFIX_SIZE);
-
+  fpi_byte_reader_set_pos (&reader, EGIS_ETU905_LIST_RESPONSE_PREFIX_SIZE);
   const guint8 *data = NULL;
-
-  read &= fpi_byte_reader_get_data (&reader, EGIS_ETU905_FINGERPRINT_DATA_SIZE,
-                                    &data);
+  fpi_byte_reader_get_data (&reader, EGIS_ETU905_FINGERPRINT_DATA_SIZE, &data);
 
   memcpy (self->sid, data, EGIS_ETU905_FINGERPRINT_DATA_SIZE);
 
@@ -1494,7 +1490,7 @@ egis_etu905_probe (FpDevice *device)
       return;
     }
 
-  if (g_strcmp0 (g_getenv ("FP_DEVICE_EMULATION"), "1") == 0)
+  if (fpi_device_emulation_mode_enabled (device))
     serial = g_strdup ("emulated-device");
   else
     serial = g_usb_device_get_string_descriptor (usb_dev,

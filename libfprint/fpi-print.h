@@ -44,14 +44,19 @@ gboolean fpi_print_add_from_image (FpPrint *print,
                                    FpImage *image,
                                    GError **error);
 
-FpiMatchResult fpi_print_bz3_match (FpPrint *temp,
-                                    FpPrint *print,
-                                    gint     bz3_threshold,
-                                    GError **error);
+FpiMatchResult fpi_print_bz3_match (FpPrint * template,
+                                    FpPrint * print,
+                                    gint bz3_threshold,
+                                    GError * *error);
 
 /* Helpers to encode metadata into user ID strings. */
 gchar *  fpi_print_generate_user_id (FpPrint *print);
 gboolean fpi_print_fill_from_user_id (FpPrint    *print,
                                       const char *user_id);
+
+/* SDCP print helpers. */
+GBytes * fpi_print_sdcp_get_id (FpPrint *print);
+void     fpi_print_sdcp_set_id (FpPrint *print,
+                                GBytes  *id);
 
 G_END_DECLS

@@ -10,6 +10,10 @@ envs.set('G_TEST_SRCDIR', meson.current_source_dir())
 envs.set('G_TEST_BUILDDIR', meson.current_build_dir())
 envs.prepend('LD_LIBRARY_PATH', meson.project_build_root() / 'libfprint')
 
+if get_option('tod')
+    envs.prepend('LD_LIBRARY_PATH', meson.project_build_root() / 'libfprint' / 'tod')
+endif
+
 # Set FP_DEVICE_EMULATION so that drivers can adapt (e.g. to use fixed
 # random numbers rather than proper ones)
 envs.set('FP_DEVICE_EMULATION', '1')
@@ -25,8 +29,6 @@ envs.set('FP_DRIVERS_ALLOWLIST', ':'.join([
 envs.set('FP_PRINTS_PATH', meson.project_source_root() / 'examples' / 'prints')
 
 envs.set('NO_AT_BRIDGE', '1')
-
-python3 = find_program('python3')
 
 installed_tests = get_option('installed-tests')
 installed_tests_execdir = libexecdir / 'installed-tests' / versioned_libname
@@ -110,6 +112,9 @@ if get_option('introspection')
 
             if r.returncode() == 0 and unit_tests.length() > 0
                 suite += vdtest
+
+                envs = envs
+                envs.set('FP_TESTS_INDEPENDENT', '1')
             elif r.returncode() == 77
                 test(vdtest,
                     sh,
@@ -269,7 +274,15 @@ endif
 if 'sdcp' in driver_helpers
     unit_tests += [
         'fpi-sdcp',
+        'fp-sdcp-device',
     ]
+
+    if installed_tests
+        install_data(
+            'sdcp-hello-model-cert.pem',
+            install_dir: installed_tests_testdir,
+        )
+    endif
 endif
 
 test_utils = static_library('fprint-test-utils',
@@ -277,7 +290,10 @@ test_utils = static_library('fprint-test-utils',
     dependencies: libfprint_private_dep,
     install: false)
 
-unit_tests_deps = { 'fpi-assembling' : [cairo_dep] }
+unit_tests_deps = {
+    'fpi-assembling' : [cairo_dep],
+    'fpi-sdcp' : [declare_dependency(sources: virtual_sdcp_ca_store_resource)],
+}
 
 foreach test_name: unit_tests
     if unit_tests_deps.has_key(test_name)
@@ -334,10 +350,9 @@ foreach test_name: unit_tests
 endforeach
 
 # Run udev rule generator with fatal warnings
-envs.set('UDEV_HWDB', udev_hwdb.full_path())
-envs.set('UDEV_HWDB_CHECK_CONTENTS', default_drivers_are_enabled ? '1' : '0')
-
 hwdb_envs = envs
+hwdb_envs.set('UDEV_HWDB', udev_hwdb.full_path())
+hwdb_envs.set('UDEV_HWDB_CHECK_CONTENTS', default_drivers_are_enabled ? '1' : '0')
 hwdb_envs.set('G_MESSAGES_DEBUG', '')
 test('udev-hwdb',
      find_program('test-generated-hwdb.sh'),
@@ -428,9 +443,11 @@ endif
 if get_option('tod')
     tod_test_driver_name = 'fake_test_dev_tod'
     tod_ssm_test_driver_name = 'ssm_test_dev_tod'
+    tod_sdcp_test_driver_name = 'virtual_sdcp_tod'
     tod_envs = envs
     tod_envs.set('FP_TOD_KEEP_MODULES_OPEN', 'TRUE')
     tod_envs.set('FP_VIRTUAL_FAKE_DEVICE', 'yes')
+    tod_envs.set('FP_VIRTUAL_SDCP_TOD', 'yes')
     tod_envs.set('FP_TOD_TEST_DRIVER_NAME', tod_test_driver_name)
     tod_envs.prepend('LD_LIBRARY_PATH',
         meson.project_build_root() / 'libfprint',
@@ -448,10 +465,6 @@ if get_option('tod')
             'test-device-fake-tod.c',
         ],
         c_args: tod_c_args,
-        link_with: [
-            libfprint_tod,
-        ],
-        include_directories: include_directories('../libfprint'),
         dependencies: deps,
         install: installed_tests,
         install_dir: installed_tests_execdir / 'tod-drivers' / 'current',
@@ -496,6 +509,7 @@ if get_option('tod')
             'tod-driver': tod_test_driver_name,
             'tod-dir': meson.current_build_dir(),
             'supported-tests': tod_drivers_tests,
+            'depends': fake_driver,
         }
     }
 
@@ -520,6 +534,7 @@ if get_option('tod')
                     'tod-driver': tod_test_driver_name,
                     'tod-dir': tod_dir,
                     'supported-tests': tod_drivers_tests,
+                    'depends': fake_driver,
                 }
             }
 
@@ -530,8 +545,23 @@ if get_option('tod')
                     'supported-tests': [
                         'fp-context-tod',
                     ],
+                    'depends': fake_driver,
                 }
             }
+
+            if tod_version.version_compare('>= v1+1.95.0')
+                tod_driver_infos += {
+                    tod_sdcp_test_driver_name + '_' + tod_version: {
+                        'tod-driver': tod_sdcp_test_driver_name,
+                        'tod-dir': tod_dir,
+                        'supported-tests': [
+                            'fp-context-tod',
+                            'fp-sdcp-device',
+                        ],
+                        'depends': fake_driver,
+                    }
+                }
+            endif
 
             if installed_tests
                 install_subdir(tod_dir,
@@ -540,7 +570,45 @@ if get_option('tod')
         endforeach
     endif
 
-    foreach test_name: tod_drivers_tests + tod_standalone_tests
+    sdcp_tod_drivers_tests = []
+    if 'sdcp' in driver_helpers
+        sdcp_tod_test_driver_name = 'virtual_sdcp_tod_current'
+
+        sdcp_fake_driver = shared_module('device-virtual-sdcp-tod-driver',
+            sources: [
+                driver_sources['virtual_sdcp'],
+                driver_generated_sources['virtual_sdcp'],
+                helper_sources['sdcp'],
+                helper_sources['virtual'],
+                'test-virtual-sdcp-tod.c',
+            ],
+            c_args: tod_c_args,
+            include_directories: [
+                include_directories('../libfprint/drivers/virtual-sdcp'),
+            ],
+            dependencies: deps,
+            install: installed_tests,
+            install_dir: installed_tests_execdir / 'tod-drivers' / 'current',
+            install_rpath: installed_tests_execdir,
+        )
+
+        sdcp_tod_drivers_tests = ['fp-sdcp-device']
+
+        tod_driver_infos += {
+            sdcp_tod_test_driver_name: {
+                'tod-driver': sdcp_tod_test_driver_name,
+                'tod-dir': meson.current_build_dir(),
+                'supported-tests': [
+                    'fp-context-tod',
+                    'fp-sdcp-device',
+                ],
+                'depends': sdcp_fake_driver,
+                'virtual-envvar': 'FP_VIRTUAL_SDCP_TOD',
+            }
+        }
+    endif
+
+    foreach test_name: tod_drivers_tests + tod_standalone_tests + sdcp_tod_drivers_tests
         basename = 'test-' + test_name
         sufix = test_name.endswith('-tod') ? '' : '-tod'
         tod_test_name = test_name + sufix
@@ -569,11 +637,16 @@ if get_option('tod')
                 meson.current_source_dir() / tod_driver_info.get('tod-dir'))
             tod_test_envs.set('FP_TOD_TEST_DRIVER_NAME', tod_driver)
 
+            virtual_envvar = tod_driver_info.get('virtual-envvar', '')
+            if virtual_envvar != ''
+                tod_test_envs.set(virtual_envvar, '1')
+            endif
+
             test(tod_test_name + '-' + tod_driver,
                 test_exe,
                 suite: tod_suites + [tod_driver],
                 env: tod_test_envs,
-                depends: fake_driver,
+                depends: tod_driver_info.get('depends', []),
             )
 
             if installed_tests

@@ -62,6 +62,7 @@ enum {
   PROP_FPI_TYPE,
   PROP_FPI_DATA,
   PROP_FPI_PRINTS,
+  PROP_FPI_SDCP_ID,
   N_PROPS
 };
 
@@ -80,6 +81,7 @@ fp_print_finalize (GObject *object)
   g_clear_pointer (&self->enroll_date, g_date_free);
   g_clear_pointer (&self->data, g_variant_unref);
   g_clear_pointer (&self->prints, g_ptr_array_unref);
+  g_clear_pointer (&self->sdcp_id, g_bytes_unref);
 
   G_OBJECT_CLASS (fp_print_parent_class)->finalize (object);
 }
@@ -136,6 +138,10 @@ fp_print_get_property (GObject    *object,
 
     case PROP_FPI_PRINTS:
       g_value_set_pointer (value, self->prints);
+      break;
+
+    case PROP_FPI_SDCP_ID:
+      g_value_take_boxed (value, fpi_print_sdcp_get_id (self));
       break;
 
     default:
@@ -196,6 +202,10 @@ fp_print_set_property (GObject      *object,
     case PROP_FPI_PRINTS:
       g_clear_pointer (&self->prints, g_ptr_array_unref);
       self->prints = g_value_get_pointer (value);
+      break;
+
+    case PROP_FPI_SDCP_ID:
+      fpi_print_sdcp_set_id (self, g_value_get_boxed (value));
       break;
 
     default:
@@ -321,6 +331,22 @@ fp_print_class_init (FpPrintClass *klass)
                           "Prints",
                           "Prints for internal use only",
                           G_PARAM_STATIC_STRINGS | G_PARAM_READWRITE);
+
+  /**
+   * FpPrint::fpi-sdcp-id: (skip)
+   *
+   * This property is only for internal purposes. Only valid for prints of
+   * type %FPI_PRINT_SDCP; accessing it on a different type will trigger a
+   * critical warning and return %NULL.
+   *
+   * Stability: private
+   */
+  properties[PROP_FPI_SDCP_ID] =
+    g_param_spec_boxed ("fpi-sdcp-id",
+                        "SDCP Print ID",
+                        "Private: The SDCP enrollment ID stored in this print",
+                        G_TYPE_BYTES,
+                        G_PARAM_STATIC_STRINGS | G_PARAM_READWRITE);
 
   g_object_class_install_properties (object_class, N_PROPS, properties);
 }
@@ -605,9 +631,13 @@ fp_print_equal (FpPrint *self, FpPrint *other)
   if (g_strcmp0 (self->device_id, other->device_id))
     return FALSE;
 
-  if (self->type == FPI_PRINT_RAW || self->type == FPI_PRINT_SDCP)
+  if (self->type == FPI_PRINT_RAW)
     {
       return g_variant_equal (self->data, other->data);
+    }
+  else if (self->type == FPI_PRINT_SDCP)
+    {
+      return g_bytes_equal (self->sdcp_id, other->sdcp_id);
     }
   else if (self->type == FPI_PRINT_NBIS)
     {
@@ -680,7 +710,7 @@ fp_print_serialize (FpPrint *print,
   g_variant_builder_open (&builder, G_VARIANT_TYPE_VARDICT);
   g_variant_builder_close (&builder);
 
-  /* Insert NBIS print data for type NBIS, otherwise the GVariant directly */
+  /* Insert NBIS print data for type NBIS, SDCP ID for type SDCP, otherwise the GVariant directly */
   if (print->type == FPI_PRINT_NBIS)
     {
       GVariantBuilder nested = G_VARIANT_BUILDER_INIT (G_VARIANT_TYPE ("(a(aiaiai))"));
@@ -713,6 +743,19 @@ fp_print_serialize (FpPrint *print,
 
       g_variant_builder_close (&nested);
       g_variant_builder_add (&builder, "v", g_variant_builder_end (&nested));
+    }
+  else if (print->type == FPI_PRINT_SDCP)
+    {
+      const guint8 *id_data = NULL;
+      gsize id_size = 0;
+      GVariant *id_var;
+
+      if (print->sdcp_id)
+        id_data = g_bytes_get_data (print->sdcp_id, &id_size);
+
+      id_var = g_variant_new_fixed_array (G_VARIANT_TYPE_BYTE, id_data, id_size, 1);
+      g_variant_builder_add (&builder, "v",
+                             g_variant_new_variant (g_variant_new ("(@ay)", id_var)));
     }
   else
     {
@@ -821,72 +864,107 @@ fp_print_deserialize (const guchar *data,
   finger = finger_int8;
 
   /* Assume data is valid at this point if the values are somewhat sane. */
-  if (type == FPI_PRINT_NBIS)
+  switch (type)
     {
-      g_autoptr(GVariant) prints = g_variant_get_child_value (print_data, 0);
-      guint i;
+    case FPI_PRINT_NBIS:
+      {
+        g_autoptr(GVariant) prints = g_variant_get_child_value (print_data, 0);
+        guint i;
 
-      result = g_object_new (FP_TYPE_PRINT,
-                             "driver", driver,
-                             "device-id", device_id,
-                             "device-stored", device_stored,
-                             NULL);
-      g_object_ref_sink (result);
-      fpi_print_set_type (result, FPI_PRINT_NBIS);
-      for (i = 0; i < g_variant_n_children (prints); i++)
-        {
-          g_autofree struct xyt_struct *xyt = NULL;
-          const gint32 *xcol, *ycol, *thetacol;
-          gsize xlen, ylen, thetalen;
-          g_autoptr(GVariant) xyt_data = NULL;
-          GVariant *child;
+        result = g_object_new (FP_TYPE_PRINT,
+                               "fpi-type", FPI_PRINT_NBIS,
+                               "driver", driver,
+                               "device-id", device_id,
+                               "device-stored", device_stored,
+                               NULL);
+        g_object_ref_sink (result);
 
-          xyt_data = g_variant_get_child_value (prints, i);
+        for (i = 0; i < g_variant_n_children (prints); i++)
+          {
+            g_autofree struct xyt_struct *xyt = NULL;
+            const gint32 *xcol, *ycol, *thetacol;
+            gsize xlen, ylen, thetalen;
+            g_autoptr(GVariant) xyt_data = NULL;
+            GVariant *child;
 
-          child = g_variant_get_child_value (xyt_data, 0);
-          xcol = g_variant_get_fixed_array (child, &xlen, sizeof (gint32));
-          g_variant_unref (child);
+            xyt_data = g_variant_get_child_value (prints, i);
 
-          child = g_variant_get_child_value (xyt_data, 1);
-          ycol = g_variant_get_fixed_array (child, &ylen, sizeof (gint32));
-          g_variant_unref (child);
+            child = g_variant_get_child_value (xyt_data, 0);
+            xcol = g_variant_get_fixed_array (child, &xlen, sizeof (gint32));
+            g_variant_unref (child);
 
-          child = g_variant_get_child_value (xyt_data, 2);
-          thetacol = g_variant_get_fixed_array (child, &thetalen, sizeof (gint32));
-          g_variant_unref (child);
+            child = g_variant_get_child_value (xyt_data, 1);
+            ycol = g_variant_get_fixed_array (child, &ylen, sizeof (gint32));
+            g_variant_unref (child);
 
-          if (xlen != ylen || xlen != thetalen)
-            goto invalid_format;
+            child = g_variant_get_child_value (xyt_data, 2);
+            thetacol = g_variant_get_fixed_array (child, &thetalen, sizeof (gint32));
+            g_variant_unref (child);
 
-          if (xlen > G_N_ELEMENTS (xyt->xcol))
-            goto invalid_format;
+            if (xlen != ylen || xlen != thetalen)
+              goto invalid_format;
 
-          xyt = g_new0 (struct xyt_struct, 1);
-          xyt->nrows = xlen;
-          memcpy (xyt->xcol, xcol, sizeof (xcol[0]) * xlen);
-          memcpy (xyt->ycol, ycol, sizeof (xcol[0]) * xlen);
-          memcpy (xyt->thetacol, thetacol, sizeof (xcol[0]) * xlen);
+            if (xlen > G_N_ELEMENTS (xyt->xcol))
+              goto invalid_format;
 
-          g_ptr_array_add (result->prints, g_steal_pointer (&xyt));
-        }
-    }
-  else if (type == FPI_PRINT_RAW || type == FPI_PRINT_SDCP)
-    {
-      g_autoptr(GVariant) fp_data = g_variant_get_child_value (print_data, 0);
+            xyt = g_new0 (struct xyt_struct, 1);
+            xyt->nrows = xlen;
+            memcpy (xyt->xcol, xcol, sizeof (xcol[0]) * xlen);
+            memcpy (xyt->ycol, ycol, sizeof (xcol[0]) * xlen);
+            memcpy (xyt->thetacol, thetacol, sizeof (xcol[0]) * xlen);
 
-      result = g_object_new (FP_TYPE_PRINT,
-                             "fpi-type", type,
-                             "driver", driver,
-                             "device-id", device_id,
-                             "device-stored", device_stored,
-                             "fpi-data", fp_data,
-                             NULL);
-      g_object_ref_sink (result);
-    }
-  else
-    {
-      g_warning ("Invalid print type: 0x%X", type);
-      goto invalid_format;
+            g_ptr_array_add (result->prints, g_steal_pointer (&xyt));
+          }
+      }
+      break;
+
+    case FPI_PRINT_RAW:
+      {
+        g_autoptr(GVariant) fp_data = g_variant_get_child_value (print_data, 0);
+
+        result = g_object_new (FP_TYPE_PRINT,
+                               "fpi-type", type,
+                               "driver", driver,
+                               "device-id", device_id,
+                               "device-stored", device_stored,
+                               "fpi-data", fp_data,
+                               NULL);
+        g_object_ref_sink (result);
+      }
+      break;
+
+    case FPI_PRINT_SDCP:
+      {
+        g_autoptr(GVariant) fp_data = g_variant_get_child_value (print_data, 0);
+
+        result = g_object_new (FP_TYPE_PRINT,
+                               "fpi-type", FPI_PRINT_SDCP,
+                               "driver", driver,
+                               "device-id", device_id,
+                               "device-stored", device_stored,
+                               NULL);
+        g_object_ref_sink (result);
+
+        if (g_variant_check_format_string (fp_data, "(@ay)", FALSE))
+          {
+            g_autoptr(GVariant) id_var = NULL;
+            const guint8 *id_data;
+            gsize id_len;
+
+            g_variant_get (fp_data, "(@ay)", &id_var);
+            id_data = g_variant_get_fixed_array (id_var, &id_len, sizeof (guint8));
+            result->sdcp_id = g_bytes_new (id_data, id_len);
+          }
+      }
+      break;
+
+    case FPI_PRINT_UNDEFINED:
+      {
+        g_autofree char *type_str = g_enum_to_string (fpi_print_type_get_type (), type);
+        g_warning ("Invalid print type: 0x%X (%s)", type, type_str);
+
+        goto invalid_format;
+      }
     }
 
   date = g_date_new_julian (julian_date);

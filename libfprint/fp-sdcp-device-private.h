@@ -36,8 +36,6 @@ typedef struct
   const gchar *identify_label;
 } FpSdcpDevicePrivate;
 
-void fpi_sdcp_device_get_application_secret (FpSdcpDevice *self,
-                                             GBytes      **application_secret);
 void fpi_sdcp_device_set_application_secret (FpSdcpDevice *self,
                                              GBytes       *application_secret);
 

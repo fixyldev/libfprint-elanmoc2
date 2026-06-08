@@ -1,4 +1,4 @@
-libfprint (1:1.94.9+tod1-1ubuntu0.3) UNRELEASED; urgency=medium
+libfprint (1:1.94.9+tod1-1ubuntu0.3) questing; urgency=medium
 
   [ Marco Trevisan (Treviño) ]
   * debian: Update reference for questing branch
@@ -6,7 +6,7 @@ libfprint (1:1.94.9+tod1-1ubuntu0.3) UNRELEASED; urgency=medium
   [ Dirk Su ]
   * d/p: Add new Elan device 04f3:0ca8 (LP: #2147084)
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 08 Jun 2026 12:20:05 +0200
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Mon, 08 Jun 2026 12:21:11 +0200
 
 libfprint (1:1.94.9+tod1-1ubuntu0.2) questing; urgency=medium
 

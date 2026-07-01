@@ -12,6 +12,7 @@ libfprint-2-tod.so.1 libfprint-2-tod1 #MINVER#
  fpi_byte_reader_dup_string_utf8@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_reader_free@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_reader_get_data@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
+ fpi_byte_reader_get_data_static@LIBFPRINT_TOD_1_1.95.1 1:1.95.2+tod1-1
  fpi_byte_reader_get_float32_be@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_reader_get_float32_le@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_reader_get_float64_be@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
@@ -44,6 +45,7 @@ libfprint-2-tod.so.1 libfprint-2-tod1 #MINVER#
  fpi_byte_reader_masked_scan_uint32_peek@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_reader_new@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_reader_peek_data@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
+ fpi_byte_reader_peek_data_static@LIBFPRINT_TOD_1_1.95.1 1:1.95.2+tod1-1
  fpi_byte_reader_peek_float32_be@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_reader_peek_float32_le@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
  fpi_byte_reader_peek_float64_be@LIBFPRINT_TOD_1.0.0 1:1.90.1+tod1
@@ -195,7 +197,7 @@ libfprint-2-tod.so.1 libfprint-2-tod1 #MINVER#
  fpi_sdcp_device_enroll_commit_complete@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
  fpi_sdcp_device_get_application_secret@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
  fpi_sdcp_device_get_application_secret@LIBFPRINT_TOD_1_1.95.1 1:1.95.1+tod1
- fpi_sdcp_device_get_application_secret_1_95@LIBFPRINT_TOD_1_1.95.1 1:1.95.1+tod1
+ fpi_sdcp_device_get_application_secret_1_95@LIBFPRINT_TOD_1_1.95 1:1.95.2+tod1-1
  fpi_sdcp_device_get_connect_data@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
  fpi_sdcp_device_get_identify_data@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1
  fpi_sdcp_device_get_print_id@LIBFPRINT_TOD_1_1.95 1:1.95.0+tod1

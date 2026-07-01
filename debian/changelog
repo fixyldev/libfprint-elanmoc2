@@ -1,3 +1,13 @@
+libfprint (1:1.95.1+tod1-0ubuntu2) UNRELEASED; urgency=medium
+
+  * debian: Update for resolute branching
+  * d/p/egis_etu905: Add and enable driver for egis_etu905 fingerprint reader
+    (LP: #2148374)
+  * d/p/goodixmoc: Fix inconsistent enrollment progress when swiping quickly
+    (LP: #2155847)
+
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Wed, 01 Jul 2026 12:11:39 +0200
+
 libfprint (1:1.95.1+tod1-0ubuntu1) resolute; urgency=medium
 
   * New upstream release

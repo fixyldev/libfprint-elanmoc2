@@ -16,3 +16,4 @@ egis_etu905-use-const-buffer-for-egis_etu905_exec_cmd-com.patch
 egis_etu905-move-commands-into-read-only-memory.patch
 egis_etu905-Remove-unneeded-length-definitions.patch
 egis_etu905-Use-little-endian-commit-data-in-all-the-arch.patch
+goodixmoc-Fixed-inconsistent-enrollment-progress-when-swi.patch

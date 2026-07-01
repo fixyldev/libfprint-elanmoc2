@@ -1,5 +1,5 @@
 project('libfprint', [ 'c', 'cpp' ],
-    version: '1.95.1+tod1',
+    version: '1.95.2+tod1',
     license: 'LGPLv2.1+',
     default_options: [
         'buildtype=debugoptimized',
@@ -168,6 +168,7 @@ endian_independent_drivers = virtual_drivers + [
     'aes4000',
     'egis0570',
     'egismoc',
+    'egis_etu905',
     'elanmoc',
     'etes603',
     'focaltech_moc',

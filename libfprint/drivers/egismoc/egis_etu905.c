@@ -29,20 +29,17 @@
 
 struct _FpiDeviceEgisEtu905
 {
-  FpDevice        parent;
-  FpiSsm         *task_ssm;
-  FpiSsm         *cmd_ssm;
-  FpiUsbTransfer *cmd_transfer;
-  GCancellable   *interrupt_cancellable;
-  GPtrArray      *enrolled_ids;
-  gint            max_enroll_stages;
-  guint8          sid[EGIS_ETU905_FINGERPRINT_DATA_SIZE];
+  FpDevice   parent;
+  FpiSsm    *task_ssm;
+  GPtrArray *enrolled_ids;
+  gint       max_enroll_stages;
 };
 
 G_DEFINE_TYPE (FpiDeviceEgisEtu905, fpi_device_egis_etu905, FP_TYPE_DEVICE);
 
 static const FpIdEntry egis_etu905_id_table[] = {
   { .vid = 0x1c7a, .pid = 0x05ae, .driver_data = EGIS_ETU905_DRIVER_CHECK_PREFIX_TYPE1 },
+  { .vid = 0x1c7a, .pid = 0x9201, .driver_data = EGIS_ETU905_DRIVER_CHECK_PREFIX_TYPE1 },
   { .vid = 0,      .pid = 0,      .driver_data = 0 }
 };
 
@@ -54,13 +51,32 @@ typedef void (*SynCmdMsgCallback) (FpDevice *device,
 typedef struct egis_etu905_command_data
 {
   SynCmdMsgCallback callback;
+  FpiUsbTransfer   *cmd_transfer;
+  GCancellable     *cancellable;
+  guchar           *buffer_in;
+  gsize             length_in;
 } CommandData;
+
+static void
+egis_etu905_command_data_free (CommandData *data)
+{
+  g_clear_pointer (&data->cmd_transfer, fpi_usb_transfer_unref);
+  g_clear_object (&data->cancellable);
+  g_free (data->buffer_in);
+  g_free (data);
+}
 
 typedef struct egis_etu905_enroll_print
 {
   FpPrint *print;
   int      stage;
 } EnrollPrint;
+
+static void egis_etu905_exec_cmd_full (FpDevice         *device,
+                                       const guchar     *cmd,
+                                       gsize             cmd_length,
+                                       SynCmdMsgCallback callback,
+                                       GCancellable     *cancellable);
 
 static void
 egis_etu905_finger_on_sensor_cb (FpiUsbTransfer *transfer,
@@ -71,11 +87,7 @@ egis_etu905_finger_on_sensor_cb (FpiUsbTransfer *transfer,
   fp_dbg ("Finger on sensor callback");
   fpi_device_report_finger_status (device, FP_FINGER_STATUS_PRESENT);
 
-  g_return_if_fail (transfer->ssm);
-  if (error)
-    fpi_ssm_mark_failed (transfer->ssm, error);
-  else
-    fpi_ssm_next_state (transfer->ssm);
+  fpi_ssm_usb_transfer_cb (transfer, device, userdata, error);
 }
 
 static void
@@ -83,8 +95,6 @@ egis_etu905_wait_finger_on_sensor (FpiSsm   *ssm,
                                    FpDevice *device)
 {
   fp_dbg ("Wait for finger on sensor");
-  FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
-
   g_autoptr(FpiUsbTransfer) transfer = fpi_usb_transfer_new (device);
 
   fpi_usb_transfer_fill_interrupt (transfer, EGIS_ETU905_EP_CMD_INTERRUPT_IN,
@@ -97,7 +107,7 @@ egis_etu905_wait_finger_on_sensor (FpiSsm   *ssm,
 
   fpi_usb_transfer_submit (g_steal_pointer (&transfer),
                            EGIS_ETU905_USB_INTERRUPT_TIMEOUT,
-                           self->interrupt_cancellable,
+                           fpi_device_get_cancellable (device),
                            egis_etu905_finger_on_sensor_cb,
                            NULL);
 }
@@ -108,11 +118,21 @@ egis_etu905_validate_response_prefix (const guchar *buffer_in,
                                       const guchar *valid_prefix,
                                       const gsize   valid_prefix_len)
 {
-  const gboolean result = memcmp (buffer_in +
-                                  (egis_etu905_read_prefix_len +
-                                   EGIS_ETU905_CHECK_BYTES_LENGTH),
-                                  valid_prefix,
-                                  valid_prefix_len) == 0;
+  FpiByteReader reader;
+  const guint8 *data = NULL;
+  gboolean result;
+
+  fpi_byte_reader_init (&reader, buffer_in, buffer_in_len);
+
+  if (!fpi_byte_reader_set_pos (&reader, G_N_ELEMENTS (egis_etu905_read_prefix) +
+                                EGIS_ETU905_CHECK_BYTES_LENGTH) ||
+      !fpi_byte_reader_get_data (&reader, valid_prefix_len, &data))
+    {
+      fp_dbg ("Response too short for prefix validation");
+      return FALSE;
+    }
+
+  result = memcmp (data, valid_prefix, valid_prefix_len) == 0;
 
   fp_dbg ("Response prefix valid: %s", result ? "yes" : "NO");
   return result;
@@ -124,9 +144,22 @@ egis_etu905_validate_response_suffix (const guchar *buffer_in,
                                       const guchar *valid_suffix,
                                       const gsize   valid_suffix_len)
 {
-  const gboolean result = memcmp (buffer_in + (buffer_in_len - valid_suffix_len),
-                                  valid_suffix,
-                                  valid_suffix_len) == 0;
+  FpiByteReader reader;
+  const guint8 *data = NULL;
+  gboolean result;
+
+  fpi_byte_reader_init (&reader, buffer_in, buffer_in_len);
+
+  /* Guard against unsigned underflow before computing the suffix position. */
+  if (valid_suffix_len > buffer_in_len ||
+      !fpi_byte_reader_set_pos (&reader, buffer_in_len - valid_suffix_len) ||
+      !fpi_byte_reader_get_data (&reader, valid_suffix_len, &data))
+    {
+      fp_dbg ("Response too short for suffix validation");
+      return FALSE;
+    }
+
+  result = memcmp (data, valid_suffix, valid_suffix_len) == 0;
 
   fp_dbg ("Response suffix valid: %s", result ? "yes" : "NO");
   return result;
@@ -137,14 +170,41 @@ egis_etu905_task_ssm_done (FpiSsm   *ssm,
                            FpDevice *device,
                            GError   *error)
 {
-  fp_dbg ("Task SSM done");
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
+
+  fp_dbg ("Task SSM done");
 
   /* task_ssm is going to be freed by completion of SSM */
   g_assert (!self->task_ssm || self->task_ssm == ssm);
   self->task_ssm = NULL;
 
   g_clear_pointer (&self->enrolled_ids, g_ptr_array_unref);
+
+  /* On cancellation we need to send the device-side cancel command before
+   * reporting the error, as the idle ->cancel vfunc may not be called due
+   * to the operation already being completed by the cancellable abort. */
+  if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+    {
+      FpiDeviceAction action = fpi_device_get_current_action (device);
+
+      if (action == FPI_DEVICE_ACTION_ENROLL)
+        {
+          egis_etu905_exec_cmd_full (device,
+                                     cmd_enroll_discard,
+                                     G_N_ELEMENTS (cmd_enroll_discard),
+                                     NULL,
+                                     NULL);
+        }
+      else if (action == FPI_DEVICE_ACTION_IDENTIFY ||
+               action == FPI_DEVICE_ACTION_VERIFY)
+        {
+          egis_etu905_exec_cmd_full (device,
+                                     cmd_identify_cancel,
+                                     G_N_ELEMENTS (cmd_identify_cancel),
+                                     NULL,
+                                     NULL);
+        }
+    }
 
   if (error)
     fpi_device_action_error (device, error);
@@ -165,14 +225,19 @@ egis_etu905_commit_start_cb (FpDevice *device,
     fpi_ssm_jump_to_state (self->task_ssm, ENROLL_COMMIT);
 }
 
+/*
+ * Generic callback for commands that don't need special handling on success.
+ * Advances the task SSM to the next state on success, or marks it failed on error.
+ */
 static void
 egis_etu905_task_ssm_next_state_cb (FpDevice *device,
                                     guchar   *buffer_in,
                                     gsize     length_in,
                                     GError   *error)
 {
-  fp_dbg ("Task SSM next state callback");
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
+
+  fp_dbg ("Task SSM next state callback");
 
   if (error)
     fpi_ssm_mark_failed (self->task_ssm, error);
@@ -186,10 +251,7 @@ egis_etu905_cmd_receive_cb (FpiUsbTransfer *transfer,
                             gpointer        userdata,
                             GError         *error)
 {
-  g_autofree guchar *buffer = NULL;
   CommandData *data = userdata;
-  SynCmdMsgCallback callback;
-  gssize actual_length;
 
   fp_dbg ("Command receive callback");
 
@@ -198,44 +260,39 @@ egis_etu905_cmd_receive_cb (FpiUsbTransfer *transfer,
       fpi_ssm_mark_failed (transfer->ssm, error);
       return;
     }
-  if (data == NULL || transfer->actual_length < egis_etu905_read_prefix_len)
+
+  if (transfer->actual_length < G_N_ELEMENTS (egis_etu905_read_prefix))
     {
       fpi_ssm_mark_failed (transfer->ssm,
                            fpi_device_error_new (FP_DEVICE_ERROR_GENERAL));
       return;
     }
 
-  /* Let's complete the previous ssm and then handle the callback, so that
-   * we are sure that we won't start a transfer or a new command while there is
-   * another one still ongoing
-   */
-  callback = data->callback;
-  buffer = g_steal_pointer (&transfer->buffer);
-  actual_length = transfer->actual_length;
+  /* Store the response data and let the cmd_ssm_done callback invoke
+   * the actual callback with the stored data */
+  data->buffer_in = g_steal_pointer (&transfer->buffer);
+  data->length_in = transfer->actual_length;
 
   fpi_ssm_mark_completed (transfer->ssm);
-
-  if (callback)
-    callback (device, buffer, actual_length, NULL);
 }
 
 static void
 egis_etu905_cmd_run_state (FpiSsm   *ssm,
                            FpDevice *device)
 {
-  FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
-
   g_autoptr(FpiUsbTransfer) transfer = NULL;
+  CommandData *data = fpi_ssm_get_data (ssm);
 
   switch (fpi_ssm_get_cur_state (ssm))
     {
     case CMD_SEND:
-      if (self->cmd_transfer)
+      if (data->cmd_transfer)
         {
-          self->cmd_transfer->ssm = ssm;
-          fpi_usb_transfer_submit (g_steal_pointer (&self->cmd_transfer),
+          transfer = g_steal_pointer (&data->cmd_transfer);
+          transfer->ssm = ssm;
+          fpi_usb_transfer_submit (g_steal_pointer (&transfer),
                                    EGIS_ETU905_USB_SEND_TIMEOUT,
-                                   fpi_device_get_cancellable (device),
+                                   data->cancellable,
                                    fpi_ssm_usb_transfer_cb,
                                    NULL);
           break;
@@ -251,30 +308,32 @@ egis_etu905_cmd_run_state (FpiSsm   *ssm,
                                   EGIS_ETU905_USB_IN_RECV_LENGTH);
       fpi_usb_transfer_submit (g_steal_pointer (&transfer),
                                EGIS_ETU905_USB_RECV_TIMEOUT,
-                               fpi_device_get_cancellable (device),
+                               data->cancellable,
                                egis_etu905_cmd_receive_cb,
                                fpi_ssm_get_data (ssm));
       break;
     }
 }
 
+/*
+ * Command SSM done callback.
+ * Always invokes the callback with stored data on success or error.
+ */
 static void
 egis_etu905_cmd_ssm_done (FpiSsm   *ssm,
                           FpDevice *device,
                           GError   *error)
 {
   g_autoptr(GError) local_error = error;
-  FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
   CommandData *data = fpi_ssm_get_data (ssm);
 
-  g_assert (self->cmd_ssm == ssm);
-  g_assert (!self->cmd_transfer || self->cmd_transfer->ssm == ssm);
-
-  self->cmd_ssm = NULL;
-  self->cmd_transfer = NULL;
-
-  if (error && data && data->callback)
-    data->callback (device, NULL, 0, g_steal_pointer (&local_error));
+  if (data && data->callback)
+    {
+      data->callback (device,
+                      g_steal_pointer (&data->buffer_in),
+                      data->length_in,
+                      g_steal_pointer (&local_error));
+    }
 }
 
 /*
@@ -286,7 +345,7 @@ static guint16
 egis_etu905_get_check_bytes (FpiByteReader *reader)
 {
   fp_dbg ("Get check bytes");
-  size_t sum_values = 0;
+  guint64 sum_values = 0;
   guint16 val;
 
   fpi_byte_reader_set_pos (reader, 0);
@@ -298,16 +357,16 @@ egis_etu905_get_check_bytes (FpiByteReader *reader)
 }
 
 static void
-egis_etu905_exec_cmd (FpDevice         *device,
-                      guchar           *cmd,
-                      const gsize       cmd_length,
-                      GDestroyNotify    cmd_destroy,
-                      SynCmdMsgCallback callback)
+egis_etu905_exec_cmd_full (FpDevice         *device,
+                           const guchar     *cmd,
+                           const gsize       cmd_length,
+                           SynCmdMsgCallback callback,
+                           GCancellable     *cancellable)
 {
   g_auto(FpiByteWriter) writer = {0};
   g_autoptr(FpiUsbTransfer) transfer = NULL;
-  FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
   g_autofree CommandData *data = NULL;
+  FpiSsm *ssm = NULL;
   gsize buffer_out_length = 0;
   gboolean written = TRUE;
   guint16 check_value;
@@ -322,7 +381,7 @@ egis_etu905_exec_cmd (FpDevice         *device,
    * egis_etu905_get_check_bytes() method and payload is what is passed via the cmd
    * parameter
    */
-  buffer_out_length = egis_etu905_write_prefix_len
+  buffer_out_length = G_N_ELEMENTS (egis_etu905_write_prefix)
                       + EGIS_ETU905_CHECK_BYTES_LENGTH
                       + cmd_length;
 
@@ -331,7 +390,7 @@ egis_etu905_exec_cmd (FpDevice         *device,
 
   /* Prefix */
   written &= fpi_byte_writer_put_data (&writer, egis_etu905_write_prefix,
-                                       egis_etu905_write_prefix_len);
+                                       G_N_ELEMENTS (egis_etu905_write_prefix));
 
   /* Check Bytes - leave them as 00 for now then later generate and copy over
    * the real ones */
@@ -343,43 +402,49 @@ egis_etu905_exec_cmd (FpDevice         *device,
   /* Now fetch and set the "real" check bytes based on the currently
    * assembled payload */
   check_value = egis_etu905_get_check_bytes (FPI_BYTE_READER (&writer));
-  fpi_byte_writer_set_pos (&writer, egis_etu905_write_prefix_len);
+  fpi_byte_writer_set_pos (&writer, G_N_ELEMENTS (egis_etu905_write_prefix));
   written &= fpi_byte_writer_put_uint16_be (&writer, check_value);
 
-  /* destroy cmd if requested */
-  if (cmd_destroy)
-    g_clear_pointer (&cmd, cmd_destroy);
-
-  g_assert (self->cmd_ssm == NULL);
-  self->cmd_ssm = fpi_ssm_new (device,
-                               egis_etu905_cmd_run_state,
-                               CMD_STATES);
-
+  /* The command runs on its own dedicated SSM, carrying all its state (the
+   * outgoing transfer and the response buffer) via the SSM data. Nothing is
+   * shared on the device instance, so commands issued from different contexts
+   * (e.g. an in-progress operation and a cancellation) cannot collide. */
   data = g_new0 (CommandData, 1);
   data->callback = callback;
-  fpi_ssm_set_data (self->cmd_ssm, g_steal_pointer (&data), g_free);
+  g_set_object (&data->cancellable, cancellable);
 
-  if (!written)
+  if (written)
     {
-      fpi_ssm_start (self->cmd_ssm, egis_etu905_cmd_ssm_done);
-      fpi_ssm_mark_failed (self->cmd_ssm,
-                           fpi_device_error_new (FP_DEVICE_ERROR_PROTO));
-      return;
+      transfer = fpi_usb_transfer_new (device);
+      transfer->short_is_error = TRUE;
+
+      fpi_usb_transfer_fill_bulk_full (transfer,
+                                       EGIS_ETU905_EP_CMD_OUT,
+                                       fpi_byte_writer_reset_and_get_data (&writer),
+                                       buffer_out_length,
+                                       g_free);
+
+      data->cmd_transfer = g_steal_pointer (&transfer);
     }
 
-  transfer = fpi_usb_transfer_new (device);
-  transfer->short_is_error = TRUE;
-  transfer->ssm = self->cmd_ssm;
+  ssm = fpi_ssm_new (device, egis_etu905_cmd_run_state, CMD_STATES);
+  fpi_ssm_set_data (ssm, g_steal_pointer (&data),
+                    (GDestroyNotify) egis_etu905_command_data_free);
 
-  fpi_usb_transfer_fill_bulk_full (transfer,
-                                   EGIS_ETU905_EP_CMD_OUT,
-                                   fpi_byte_writer_reset_and_get_data (&writer),
-                                   buffer_out_length,
-                                   g_free);
+  fpi_ssm_start (ssm, egis_etu905_cmd_ssm_done);
 
-  g_assert (self->cmd_transfer == NULL);
-  self->cmd_transfer = g_steal_pointer (&transfer);
-  fpi_ssm_start (self->cmd_ssm, egis_etu905_cmd_ssm_done);
+  if (!written)
+    fpi_ssm_mark_failed (ssm, fpi_device_error_new (FP_DEVICE_ERROR_PROTO));
+}
+
+static void
+egis_etu905_exec_cmd (FpDevice         *device,
+                      const guchar     *cmd,
+                      const gsize       cmd_length,
+                      SynCmdMsgCallback callback)
+{
+  egis_etu905_exec_cmd_full (device, cmd, cmd_length, callback,
+                             fpi_device_get_cancellable (device));
 }
 
 static void
@@ -414,9 +479,8 @@ egis_etu905_set_print_data (FpPrint     *print,
 static GPtrArray *
 egis_etu905_get_enrolled_prints (FpDevice *device)
 {
-  FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
-
   g_autoptr(GPtrArray) result = g_ptr_array_new_with_free_func (g_object_unref);
+  FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
 
   if (!self->enrolled_ids)
     return g_steal_pointer (&result);
@@ -437,8 +501,9 @@ egis_etu905_list_fill_enrolled_ids_cb (FpDevice *device,
                                        gsize     length_in,
                                        GError   *error)
 {
-  fp_dbg ("List callback");
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
+
+  fp_dbg ("List callback");
 
   if (error)
     {
@@ -463,18 +528,15 @@ egis_etu905_list_fill_enrolled_ids_cb (FpDevice *device,
    */
   while (read)
     {
-      const guint8 *data;
-      gchar *print_id = NULL;
+      const guint8 data[EGIS_ETU905_FINGERPRINT_DATA_SIZE];
+      g_autofree gchar *print_id = NULL;
 
-      read &= fpi_byte_reader_get_data (&reader, EGIS_ETU905_FINGERPRINT_DATA_SIZE,
-                                        &data);
+      read &= fpi_byte_reader_get_data_static (&reader, data);
       if (!read)
         break;
 
-      print_id = g_new0 (gchar, EGIS_ETU905_FINGERPRINT_DATA_SIZE);
-      memcpy (print_id, data, EGIS_ETU905_FINGERPRINT_DATA_SIZE);
+      print_id = g_memdup2 (data, EGIS_ETU905_FINGERPRINT_DATA_SIZE);
       g_ptr_array_add (self->enrolled_ids, g_steal_pointer (&print_id));
-      g_free (print_id);
     }
 
   fp_info ("Number of currently enrolled fingerprints on the device is %d",
@@ -493,7 +555,7 @@ egis_etu905_list_run_state (FpiSsm   *ssm,
   switch (fpi_ssm_get_cur_state (ssm))
     {
     case LIST_GET_ENROLLED_IDS:
-      egis_etu905_exec_cmd (device, cmd_list, cmd_list_len, NULL,
+      egis_etu905_exec_cmd (device, cmd_list, G_N_ELEMENTS (cmd_list),
                             egis_etu905_list_fill_enrolled_ids_cb);
       break;
 
@@ -531,8 +593,6 @@ egis_etu905_get_delete_cmd (FpDevice *device,
   const guchar *print_data_id = NULL;
   gsize print_data_id_len = 0;
   g_autofree gchar *print_description = NULL;
-  g_autofree guchar *enrolled_print_id = NULL;
-  g_autofree guchar *result = NULL;
   gboolean written = TRUE;
 
   /*
@@ -558,7 +618,7 @@ egis_etu905_get_delete_cmd (FpDevice *device,
   const gsize body_length = sizeof (guchar) * EGIS_ETU905_FINGERPRINT_DATA_SIZE *
                             num_to_delete;
   /* total_length is the 6 various bytes plus prefix and body payload */
-  const gsize total_length = (sizeof (guchar) * 6) + cmd_delete_prefix_len +
+  const gsize total_length = (sizeof (guchar) * 6) + G_N_ELEMENTS (cmd_delete_prefix) +
                              body_length;
 
   /* pre-fill entire payload with 00s */
@@ -586,7 +646,7 @@ egis_etu905_get_delete_cmd (FpDevice *device,
 
   /* command prefix */
   written &= fpi_byte_writer_put_data (&writer, cmd_delete_prefix,
-                                       cmd_delete_prefix_len);
+                                       G_N_ELEMENTS (cmd_delete_prefix));
 
   /* 2-bytes size logic for counter again */
   if (num_to_delete > 7)
@@ -608,7 +668,8 @@ egis_etu905_get_delete_cmd (FpDevice *device,
       g_object_get (delete_print, "description", &print_description, NULL);
       g_object_get (delete_print, "fpi-data", &print_data, NULL);
 
-      if (!g_variant_check_format_string (print_data, "(@ay)", FALSE))
+      if (!print_data ||
+          !g_variant_check_format_string (print_data, "(@ay)", FALSE))
         {
           fpi_ssm_mark_failed (self->task_ssm,
                                fpi_device_error_new (FP_DEVICE_ERROR_DATA_INVALID));
@@ -619,11 +680,21 @@ egis_etu905_get_delete_cmd (FpDevice *device,
       print_data_id = g_variant_get_fixed_array (print_data_id_var,
                                                  &print_data_id_len, sizeof (guchar));
 
-      if (!g_str_has_prefix (print_description, "FP"))
-        fp_dbg ("Fingerprint '%s' was not created by libfprint; deleting anyway.",
-                print_description);
+      if (print_data_id_len != EGIS_ETU905_FINGERPRINT_DATA_SIZE)
+        {
+          fpi_ssm_mark_failed (self->task_ssm,
+                               fpi_device_error_new_msg (FP_DEVICE_ERROR_DATA_INVALID,
+                                                         "Stored print id has "
+                                                         "unexpected length %zu",
+                                                         print_data_id_len));
+          return NULL;
+        }
 
-      fp_info ("Delete fingerprint %s", print_description);
+      if (!print_description || !g_str_has_prefix (print_description, "FP"))
+        fp_dbg ("Fingerprint '%s' was not created by libfprint; deleting anyway.",
+                print_description ? print_description : "(null)");
+
+      fp_info ("Delete fingerprint %s", print_description ? print_description : "(null)");
 
       written &= fpi_byte_writer_put_data (&writer, print_data_id,
                                            EGIS_ETU905_FINGERPRINT_DATA_SIZE);
@@ -666,7 +737,7 @@ egis_etu905_delete_cb (FpDevice *device,
   if (egis_etu905_validate_response_prefix (buffer_in,
                                             length_in,
                                             rsp_delete_success_prefix,
-                                            rsp_delete_success_prefix_len))
+                                            G_N_ELEMENTS (rsp_delete_success_prefix)))
     {
       if (fpi_device_get_current_action (device) == FPI_DEVICE_ACTION_CLEAR_STORAGE)
         {
@@ -704,7 +775,7 @@ egis_etu905_delete_run_state (FpiSsm   *ssm,
     {
     case DELETE_GET_ENROLLED_IDS:
       /* get enrolled_ids from device for use building delete payload below */
-      egis_etu905_exec_cmd (device, cmd_list, cmd_list_len, NULL,
+      egis_etu905_exec_cmd (device, cmd_list, G_N_ELEMENTS (cmd_list),
                             egis_etu905_list_fill_enrolled_ids_cb);
       break;
 
@@ -715,8 +786,12 @@ egis_etu905_delete_run_state (FpiSsm   *ssm,
       else
         payload = egis_etu905_get_delete_cmd (device, NULL, &payload_length);
 
-      egis_etu905_exec_cmd (device, g_steal_pointer (&payload), payload_length,
-                            g_free, egis_etu905_delete_cb);
+      /* get_delete_cmd already marked task_ssm as failed */
+      if (!payload)
+        return;
+
+      egis_etu905_exec_cmd (device, payload, payload_length,
+                            egis_etu905_delete_cb);
       break;
     }
 }
@@ -814,11 +889,11 @@ egis_etu905_read_capture_cb (FpDevice *device,
   if (egis_etu905_validate_response_prefix (buffer_in,
                                             length_in,
                                             rsp_read_success_prefix,
-                                            rsp_read_success_prefix_len) &&
+                                            G_N_ELEMENTS (rsp_read_success_prefix)) &&
       egis_etu905_validate_response_suffix (buffer_in,
                                             length_in,
                                             rsp_read_success_suffix,
-                                            rsp_read_success_suffix_len))
+                                            G_N_ELEMENTS (rsp_read_success_suffix)))
     {
       egis_etu905_enroll_status_report (device, enroll_print,
                                         ENROLL_STATUS_PARTIAL_OK, NULL);
@@ -831,18 +906,18 @@ egis_etu905_read_capture_cb (FpDevice *device,
       if (egis_etu905_validate_response_prefix (buffer_in,
                                                 length_in,
                                                 rsp_read_offcenter_prefix,
-                                                rsp_read_offcenter_prefix_len) &&
+                                                G_N_ELEMENTS (rsp_read_offcenter_prefix)) &&
           egis_etu905_validate_response_suffix (buffer_in,
                                                 length_in,
                                                 rsp_read_offcenter_suffix,
-                                                rsp_read_offcenter_suffix_len))
+                                                G_N_ELEMENTS (rsp_read_offcenter_suffix)))
         error = fpi_device_retry_new (FP_DEVICE_RETRY_CENTER_FINGER);
 
       /* "Sensor is dirty" */
       else if (egis_etu905_validate_response_prefix (buffer_in,
                                                      length_in,
                                                      rsp_read_dirty_prefix,
-                                                     rsp_read_dirty_prefix_len))
+                                                     G_N_ELEMENTS (rsp_read_dirty_prefix)))
         error = fpi_device_retry_new_msg (FP_DEVICE_RETRY_REMOVE_FINGER,
                                           "Your device is having trouble recognizing you. "
                                           "Make sure your sensor is clean.");
@@ -880,7 +955,7 @@ egis_etu905_enroll_duplicate_check_cb (FpDevice *device,
   if (egis_etu905_validate_response_suffix (buffer_in,
                                             length_in,
                                             rsp_check_not_yet_enrolled_suffix,
-                                            rsp_check_not_yet_enrolled_suffix_len))
+                                            G_N_ELEMENTS (rsp_check_not_yet_enrolled_suffix)))
     fpi_ssm_jump_to_state (self->task_ssm, ENROLL_COMMIT_START);
   else
     egis_etu905_enroll_status_report (device, NULL, ENROLL_STATUS_DUPLICATE,
@@ -895,22 +970,12 @@ egis_etu905_enroll_begin_cb (FpDevice *device,
 {
   fp_dbg ("Enroll begin callback");
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
-  FpiByteReader reader;
 
   if (error)
     {
       fpi_ssm_mark_failed (self->task_ssm, error);
       return;
     }
-
-
-  fpi_byte_reader_init (&reader, buffer_in, length_in);
-
-  fpi_byte_reader_set_pos (&reader, EGIS_ETU905_LIST_RESPONSE_PREFIX_SIZE);
-  const guint8 *data = NULL;
-  fpi_byte_reader_get_data (&reader, EGIS_ETU905_FINGERPRINT_DATA_SIZE, &data);
-
-  memcpy (self->sid, data, EGIS_ETU905_FINGERPRINT_DATA_SIZE);
 
   fpi_ssm_next_state (self->task_ssm);
 }
@@ -953,8 +1018,8 @@ egis_etu905_get_check_cmd (FpDevice *device,
   /* prefix length can depend on the type */
   const gsize check_prefix_length = (fpi_device_get_driver_data (device) &
                                      EGIS_ETU905_DRIVER_CHECK_PREFIX_TYPE2) ?
-                                    cmd_check_prefix_type2_len :
-                                    cmd_check_prefix_type1_len;
+                                    G_N_ELEMENTS (cmd_check_prefix_type2) :
+                                    G_N_ELEMENTS (cmd_check_prefix_type1);
 
   /* total_length is the 6 various bytes plus all other prefixes/suffixes and
    * the body payload */
@@ -962,7 +1027,7 @@ egis_etu905_get_check_cmd (FpDevice *device,
                              + check_prefix_length
                              + EGIS_ETU905_CMD_CHECK_SEPARATOR_LENGTH
                              + body_length
-                             + cmd_check_suffix_len;
+                             + G_N_ELEMENTS (cmd_check_suffix);
 
   /* pre-fill entire payload with 00s */
   fpi_byte_writer_init_with_size (&writer, total_length, TRUE);
@@ -994,10 +1059,10 @@ egis_etu905_get_check_cmd (FpDevice *device,
   /* command prefix */
   if (fpi_device_get_driver_data (device) & EGIS_ETU905_DRIVER_CHECK_PREFIX_TYPE2)
     written &= fpi_byte_writer_put_data (&writer, cmd_check_prefix_type2,
-                                         cmd_check_prefix_type2_len);
+                                         G_N_ELEMENTS (cmd_check_prefix_type2));
   else
     written &= fpi_byte_writer_put_data (&writer, cmd_check_prefix_type1,
-                                         cmd_check_prefix_type1_len);
+                                         G_N_ELEMENTS (cmd_check_prefix_type1));
 
   /* 2-bytes size logic for counter again */
   if (self->enrolled_ids->len > 6)
@@ -1027,7 +1092,7 @@ egis_etu905_get_check_cmd (FpDevice *device,
 
   /* command suffix */
   written &= fpi_byte_writer_put_data (&writer, cmd_check_suffix,
-                                       cmd_check_suffix_len);
+                                       G_N_ELEMENTS (cmd_check_suffix));
   g_assert (written);
 
   if (length_out)
@@ -1051,18 +1116,17 @@ egis_etu905_enroll_run_state (FpiSsm   *ssm,
   switch (fpi_ssm_get_cur_state (ssm))
     {
     case ENROLL_START:
-      egis_etu905_exec_cmd (device, cmd_enroll_starting, cmd_enroll_starting_len,
-                            NULL, egis_etu905_enroll_begin_cb);
+      egis_etu905_exec_cmd (device, cmd_enroll_starting, G_N_ELEMENTS (cmd_enroll_starting),
+                            egis_etu905_enroll_begin_cb);
       break;
 
     case ENROLL_CAPTURE_SENSOR_RESET:
-      egis_etu905_exec_cmd (device, cmd_sensor_reset, cmd_sensor_reset_len,
-                            NULL, egis_etu905_task_ssm_next_state_cb);
+      egis_etu905_exec_cmd (device, cmd_sensor_reset, G_N_ELEMENTS (cmd_sensor_reset),
+                            egis_etu905_task_ssm_next_state_cb);
       break;
 
     case ENROLL_CAPTURE_SENSOR_START_CAPTURE:
-      egis_etu905_exec_cmd (device, cmd_sensor_start_capture, cmd_sensor_start_capture_len,
-                            NULL,
+      egis_etu905_exec_cmd (device, cmd_sensor_start_capture, G_N_ELEMENTS (cmd_sensor_start_capture),
                             egis_etu905_task_ssm_next_state_cb);
       break;
 
@@ -1071,18 +1135,18 @@ egis_etu905_enroll_run_state (FpiSsm   *ssm,
       break;
 
     case ENROLL_CAPTURE_READ_RESPONSE:
-      egis_etu905_exec_cmd (device, cmd_read_capture, cmd_read_capture_len,
-                            NULL, egis_etu905_read_capture_cb);
+      egis_etu905_exec_cmd (device, cmd_read_capture, G_N_ELEMENTS (cmd_read_capture),
+                            egis_etu905_read_capture_cb);
       break;
 
     case ENROLL_DUPLICATE_CHECK:
-      egis_etu905_exec_cmd (device, cmd_duplicate_check, cmd_duplicate_check_len,
-                            NULL, egis_etu905_enroll_duplicate_check_cb);
+      egis_etu905_exec_cmd (device, cmd_duplicate_check, G_N_ELEMENTS (cmd_duplicate_check),
+                            egis_etu905_enroll_duplicate_check_cb);
       break;
 
     case ENROLL_COMMIT_START:
-      egis_etu905_exec_cmd (device, cmd_commit_starting, cmd_commit_starting_len,
-                            NULL, egis_etu905_commit_start_cb);
+      egis_etu905_exec_cmd (device, cmd_commit_starting, G_N_ELEMENTS (cmd_commit_starting),
+                            egis_etu905_commit_start_cb);
       break;
 
     case ENROLL_COMMIT:
@@ -1096,7 +1160,7 @@ egis_etu905_enroll_run_state (FpiSsm   *ssm,
       egis_etu905_set_print_data (enroll_print->print, (const gchar *) &sid_data.reserve_para_4, user_id);
       fpi_byte_writer_init (&writer);
       if (!fpi_byte_writer_put_data (&writer, cmd_new_print_prefix_type2,
-                                     cmd_new_print_prefix_type2_len))
+                                     G_N_ELEMENTS (cmd_new_print_prefix_type2)))
         {
           fpi_ssm_mark_failed (ssm, fpi_device_error_new (FP_DEVICE_ERROR_PROTO));
           break;
@@ -1109,14 +1173,14 @@ egis_etu905_enroll_run_state (FpiSsm   *ssm,
         }
 
       payload_length = fpi_byte_writer_get_size (&writer);
-      egis_etu905_exec_cmd (device, fpi_byte_writer_reset_and_get_data (&writer),
-                            payload_length,
-                            g_free, egis_etu905_task_ssm_next_state_cb);
+      payload = fpi_byte_writer_reset_and_get_data (&writer);
+      egis_etu905_exec_cmd (device, payload, payload_length,
+                            egis_etu905_task_ssm_next_state_cb);
       break;
 
     case ENROLL_COMMIT_SENSOR_RESET:
-      egis_etu905_exec_cmd (device, cmd_sensor_reset, cmd_sensor_reset_len,
-                            NULL, egis_etu905_task_ssm_next_state_cb);
+      egis_etu905_exec_cmd (device, cmd_sensor_reset, G_N_ELEMENTS (cmd_sensor_reset),
+                            egis_etu905_task_ssm_next_state_cb);
       break;
 
     case ENROLL_COMPLETE:
@@ -1129,9 +1193,10 @@ egis_etu905_enroll_run_state (FpiSsm   *ssm,
 static void
 egis_etu905_enroll (FpDevice *device)
 {
-  fp_dbg ("Enroll");
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
   EnrollPrint *enroll_print = g_new0 (EnrollPrint, 1);
+
+  fp_dbg ("Enroll");
 
   fpi_device_get_enroll_data (device, &enroll_print->print);
   enroll_print->stage = 0;
@@ -1148,14 +1213,15 @@ egis_etu905_identify_check_cb (FpDevice *device,
                                gsize     length_in,
                                GError   *error)
 {
-  fp_dbg ("Identify check callback");
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
-  gchar device_print_id[EGIS_ETU905_FINGERPRINT_DATA_SIZE];
+  guint8 device_print_id[EGIS_ETU905_FINGERPRINT_DATA_SIZE];
   FpPrint *print = NULL;
   FpPrint *verify_print = NULL;
   GPtrArray *prints;
   gboolean found = FALSE;
   guint index;
+
+  fp_dbg ("Identify check callback");
 
   if (error)
     {
@@ -1167,30 +1233,62 @@ egis_etu905_identify_check_cb (FpDevice *device,
   if (egis_etu905_validate_response_suffix (buffer_in,
                                             length_in,
                                             rsp_identify_match_suffix,
-                                            rsp_identify_match_suffix_len))
+                                            G_N_ELEMENTS (rsp_identify_match_suffix)))
     {
+      gboolean id_known = FALSE;
+      FpiByteReader reader;
+
       /*
          On success, there is a 32 byte array of "something"(?) in chars 14-45
          and then the 32 byte array ID of the matched print comes as chars 46-77
        */
-      memcpy (device_print_id,
-              buffer_in + EGIS_ETU905_IDENTIFY_RESPONSE_PRINT_ID_OFFSET,
-              EGIS_ETU905_FINGERPRINT_DATA_SIZE);
+      fpi_byte_reader_init (&reader, buffer_in, length_in);
+
+      if (!fpi_byte_reader_set_pos (&reader,
+                                    EGIS_ETU905_IDENTIFY_RESPONSE_PRINT_ID_OFFSET) ||
+          !fpi_byte_reader_get_data_static (&reader, device_print_id))
+        {
+          fpi_ssm_mark_failed (self->task_ssm,
+                               fpi_device_error_new_msg (FP_DEVICE_ERROR_PROTO,
+                                                         "Identify response too "
+                                                         "short for matched print "
+                                                         "id."));
+          return;
+        }
+
+      fp_dbg ("Device-reported matched print id: %s", device_print_id);
+
+      /* While the returned ID should indeed be part of the enrolled list, since
+       * we got it, let's double check that this is really the case.
+       */
+      if (self->enrolled_ids)
+        {
+          for (guint i = 0; i < self->enrolled_ids->len; i++)
+            {
+              if (memcmp (g_ptr_array_index (self->enrolled_ids, i),
+                          device_print_id,
+                          EGIS_ETU905_FINGERPRINT_DATA_SIZE) == 0)
+                {
+                  id_known = TRUE;
+                  break;
+                }
+            }
+        }
+
+      if (!id_known)
+        {
+          fpi_ssm_mark_failed (self->task_ssm,
+                               fpi_device_error_new_msg (FP_DEVICE_ERROR_PROTO,
+                                                         "Device reported a match "
+                                                         "for an unknown print id."));
+          return;
+        }
 
       /* Create a new print from this device_print_id and then see if it matches
        * the one indicated
        */
       print = fp_print_new (device);
-      egis_etu905_set_print_data (print, device_print_id, NULL);
-
-      if (!print)
-        {
-          fpi_ssm_mark_failed (self->task_ssm,
-                               fpi_device_error_new_msg (FP_DEVICE_ERROR_DATA_INVALID,
-                                                         "Failed to build a print from "
-                                                         "device response."));
-          return;
-        }
+      egis_etu905_set_print_data (print, (const char *) device_print_id, NULL);
 
       fp_info ("Identify successful for: %s", fp_print_get_description (print));
 
@@ -1222,7 +1320,7 @@ egis_etu905_identify_check_cb (FpDevice *device,
   else if (egis_etu905_validate_response_suffix (buffer_in,
                                                  length_in,
                                                  rsp_identify_notmatch_suffix,
-                                                 rsp_identify_notmatch_suffix_len))
+                                                 G_N_ELEMENTS (rsp_identify_notmatch_suffix)))
     {
       fp_info ("Print was not identified by the device");
 
@@ -1243,6 +1341,24 @@ egis_etu905_identify_check_cb (FpDevice *device,
 }
 
 static void
+egis_etu905_identify_send_cancel_result_cb (FpDevice *device,
+                                            guchar   *buffer_in,
+                                            gsize     length_in,
+                                            GError   *error)
+{
+  FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
+
+  if (error)
+    {
+      fpi_ssm_mark_failed (self->task_ssm, error);
+      return;
+    }
+
+  /* Advance to complete state */
+  fpi_ssm_next_state (self->task_ssm);
+}
+
+static void
 egis_etu905_identify_run_state (FpiSsm   *ssm,
                                 FpDevice *device)
 {
@@ -1254,8 +1370,8 @@ egis_etu905_identify_run_state (FpiSsm   *ssm,
     {
     case IDENTIFY_GET_ENROLLED_IDS:
       /* get enrolled_ids from device for use in check stages below */
-      egis_etu905_exec_cmd (device, cmd_list, cmd_list_len,
-                            NULL, egis_etu905_list_fill_enrolled_ids_cb);
+      egis_etu905_exec_cmd (device, cmd_list, G_N_ELEMENTS (cmd_list),
+                            egis_etu905_list_fill_enrolled_ids_cb);
       break;
 
     case IDENTIFY_CHECK_ENROLLED_NUM:
@@ -1269,13 +1385,13 @@ egis_etu905_identify_run_state (FpiSsm   *ssm,
       break;
 
     case IDENTIFY_SENSOR_RESET:
-      egis_etu905_exec_cmd (device, cmd_sensor_reset, cmd_sensor_reset_len,
-                            NULL, egis_etu905_task_ssm_next_state_cb);
+      egis_etu905_exec_cmd (device, cmd_sensor_reset, G_N_ELEMENTS (cmd_sensor_reset),
+                            egis_etu905_task_ssm_next_state_cb);
       break;
 
     case IDENTIFY_SENSOR_IDENTIFY:
-      egis_etu905_exec_cmd (device, cmd_sensor_identify, cmd_sensor_identify_len,
-                            NULL, egis_etu905_task_ssm_next_state_cb);
+      egis_etu905_exec_cmd (device, cmd_sensor_identify, G_N_ELEMENTS (cmd_sensor_identify),
+                            egis_etu905_task_ssm_next_state_cb);
       break;
 
     case IDENTIFY_WAIT_FINGER:
@@ -1283,19 +1399,25 @@ egis_etu905_identify_run_state (FpiSsm   *ssm,
       break;
 
     case IDENTIFY_SENSOR_CHECK:
-      egis_etu905_exec_cmd (device, cmd_sensor_check, cmd_sensor_check_len,
-                            NULL, egis_etu905_task_ssm_next_state_cb);
+      egis_etu905_exec_cmd (device, cmd_sensor_check, G_N_ELEMENTS (cmd_sensor_check),
+                            egis_etu905_task_ssm_next_state_cb);
       break;
 
     case IDENTIFY_CHECK:
       payload = egis_etu905_get_check_cmd (device, &payload_length);
-      egis_etu905_exec_cmd (device, g_steal_pointer (&payload), payload_length,
-                            g_free, egis_etu905_identify_check_cb);
+      egis_etu905_exec_cmd (device, payload, payload_length,
+                            egis_etu905_identify_check_cb);
+      break;
+
+    case IDENTIFY_SEND_CANCEL_RESULT:
+      egis_etu905_exec_cmd (device, cmd_identify_cancel_result,
+                            G_N_ELEMENTS (cmd_identify_cancel_result),
+                            egis_etu905_identify_send_cancel_result_cb);
       break;
 
     case IDENTIFY_COMPLETE_SENSOR_RESET:
-      egis_etu905_exec_cmd (device, cmd_sensor_reset, cmd_sensor_reset_len,
-                            NULL, egis_etu905_task_ssm_next_state_cb);
+      egis_etu905_exec_cmd (device, cmd_sensor_reset, G_N_ELEMENTS (cmd_sensor_reset),
+                            egis_etu905_task_ssm_next_state_cb);
       break;
 
     /*
@@ -1335,12 +1457,14 @@ egis_etu905_fw_version_cb (FpDevice *device,
                            gsize     length_in,
                            GError   *error)
 {
-  fp_dbg ("Firmware version callback");
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
-  g_autofree gchar *fw_version = NULL;
-  gsize prefix_length;
-  guchar *fw_version_start;
+  FpiByteReader reader;
+  const guint8 *fw_version_data = NULL;
+  const guint prefix_length = G_N_ELEMENTS (egis_etu905_read_prefix) + 2 + 3 + 1;
   gsize fw_version_length;
+  g_autofree gchar *fw_version = NULL;
+
+  fp_dbg ("Firmware version callback");
 
   if (error)
     {
@@ -1352,7 +1476,7 @@ egis_etu905_fw_version_cb (FpDevice *device,
   if (!egis_etu905_validate_response_suffix (buffer_in,
                                              length_in,
                                              rsp_fw_version_suffix,
-                                             rsp_fw_version_suffix_len))
+                                             G_N_ELEMENTS (rsp_fw_version_suffix)))
     {
       fpi_ssm_mark_failed (self->task_ssm,
                            fpi_device_error_new_msg (FP_DEVICE_ERROR_PROTO,
@@ -1367,10 +1491,29 @@ egis_etu905_fw_version_cb (FpDevice *device,
    * come with every payload Then we will also skip the carriage return and take
    * all but the last 2 bytes as the FW Version
    */
-  prefix_length = egis_etu905_read_prefix_len + 2 + 3 + 1;
-  fw_version_start = buffer_in + prefix_length;
-  fw_version_length = length_in - prefix_length - rsp_fw_version_suffix_len;
-  fw_version = g_strndup ((gchar *) fw_version_start, fw_version_length);
+  fpi_byte_reader_init (&reader, buffer_in, length_in);
+
+  if (!fpi_byte_reader_set_pos (&reader, prefix_length))
+    {
+      fpi_ssm_mark_failed (self->task_ssm,
+                           fpi_device_error_new_msg (FP_DEVICE_ERROR_PROTO,
+                                                     "Device firmware response "
+                                                     "too short for prefix."));
+      return;
+    }
+
+  fw_version_length = fpi_byte_reader_get_remaining (&reader) - G_N_ELEMENTS (rsp_fw_version_suffix);
+
+  if (!fpi_byte_reader_get_data (&reader, fw_version_length, &fw_version_data))
+    {
+      fpi_ssm_mark_failed (self->task_ssm,
+                           fpi_device_error_new_msg (FP_DEVICE_ERROR_PROTO,
+                                                     "Device firmware response "
+                                                     "too short for version string."));
+      return;
+    }
+
+  fw_version = g_strndup ((gchar *) fw_version_data, fw_version_length);
 
   fp_info ("Device firmware version is %s", fw_version);
 
@@ -1396,7 +1539,7 @@ egis_etu905_cmd_init_cb (FpDevice *device,
   if (!egis_etu905_validate_response_suffix (buffer_in,
                                              length_in,
                                              rsp_fw_version_suffix,
-                                             rsp_fw_version_suffix_len))
+                                             G_N_ELEMENTS (rsp_fw_version_suffix)))
     {
       fpi_ssm_mark_failed (self->task_ssm,
                            fpi_device_error_new_msg (FP_DEVICE_ERROR_PROTO,
@@ -1428,40 +1571,30 @@ static void
 egis_etu905_dev_init_handler (FpiSsm   *ssm,
                               FpDevice *device)
 {
-  g_autoptr(FpiUsbTransfer) transfer = fpi_usb_transfer_new (device);
-
   switch (fpi_ssm_get_cur_state (ssm))
     {
     case DEV_GET_FW_VERSION:
-      egis_etu905_exec_cmd (device, cmd_fw_version, cmd_fw_version_len,
-                            NULL, egis_etu905_fw_version_cb);
+      egis_etu905_exec_cmd (device, cmd_fw_version, G_N_ELEMENTS (cmd_fw_version),
+                            egis_etu905_fw_version_cb);
       return;
 
     case DEV_INIT_CONTROL:
-      egis_etu905_exec_cmd (device, cmd_init, cmd_init_len,
-                            NULL, egis_etu905_cmd_init_cb);
+      egis_etu905_exec_cmd (device, cmd_init, G_N_ELEMENTS (cmd_init),
+                            egis_etu905_cmd_init_cb);
       return;
 
     default:
       g_assert_not_reached ();
     }
-
-  transfer->ssm = ssm;
-  transfer->short_is_error = TRUE;
-  fpi_usb_transfer_submit (g_steal_pointer (&transfer),
-                           EGIS_ETU905_USB_CONTROL_TIMEOUT,
-                           fpi_device_get_cancellable (device),
-                           fpi_ssm_usb_transfer_cb,
-                           NULL);
 }
 
 static void
 egis_etu905_probe (FpDevice *device)
 {
-  GUsbDevice *usb_dev;
-  GError *error = NULL;
+  g_autoptr(GError) error = NULL;
   g_autofree gchar *serial = NULL;
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
+  GUsbDevice *usb_dev;
 
   fp_dbg ("%s enter --> ", G_STRFUNC);
 
@@ -1470,7 +1603,7 @@ egis_etu905_probe (FpDevice *device)
   if (!g_usb_device_open (usb_dev, &error))
     {
       fp_dbg ("%s g_usb_device_open failed %s", G_STRFUNC, error->message);
-      fpi_device_probe_complete (device, NULL, NULL, error);
+      fpi_device_probe_complete (device, NULL, NULL, g_steal_pointer (&error));
       return;
     }
 
@@ -1478,7 +1611,7 @@ egis_etu905_probe (FpDevice *device)
     {
       fp_dbg ("%s g_usb_device_reset failed %s", G_STRFUNC, error->message);
       g_usb_device_close (usb_dev, NULL);
-      fpi_device_probe_complete (device, NULL, NULL, error);
+      fpi_device_probe_complete (device, NULL, NULL, g_steal_pointer (&error));
       return;
     }
 
@@ -1486,7 +1619,7 @@ egis_etu905_probe (FpDevice *device)
     {
       fp_dbg ("%s g_usb_device_claim_interface failed %s", G_STRFUNC, error->message);
       g_usb_device_close (usb_dev, NULL);
-      fpi_device_probe_complete (device, NULL, NULL, error);
+      fpi_device_probe_complete (device, NULL, NULL, g_steal_pointer (&error));
       return;
     }
 
@@ -1503,7 +1636,7 @@ egis_etu905_probe (FpDevice *device)
       g_usb_device_release_interface (fpi_device_get_usb_device (FP_DEVICE (device)),
                                       0, 0, NULL);
       g_usb_device_close (usb_dev, NULL);
-      fpi_device_probe_complete (device, NULL, NULL, error);
+      fpi_device_probe_complete (device, NULL, NULL, g_steal_pointer (&error));
       return;
     }
 
@@ -1517,7 +1650,7 @@ egis_etu905_probe (FpDevice *device)
   g_usb_device_release_interface (fpi_device_get_usb_device (FP_DEVICE (device)), 0, 0, NULL);
   g_usb_device_close (usb_dev, NULL);
 
-  fpi_device_probe_complete (device, serial, NULL, error);
+  fpi_device_probe_complete (device, serial, NULL, NULL);
 }
 
 static void
@@ -1525,20 +1658,18 @@ egis_etu905_open (FpDevice *device)
 {
   fp_dbg ("Opening device");
   FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
-  GError *error = NULL;
-
-  self->interrupt_cancellable = g_cancellable_new ();
+  g_autoptr(GError) error = NULL;
 
   if (!g_usb_device_reset (fpi_device_get_usb_device (device), &error))
     {
-      fpi_device_open_complete (device, error);
+      fpi_device_open_complete (device, g_steal_pointer (&error));
       return;
     }
 
   if (!g_usb_device_claim_interface (fpi_device_get_usb_device (device),
                                      0, 0, &error))
     {
-      fpi_device_open_complete (device, error);
+      fpi_device_open_complete (device, g_steal_pointer (&error));
       return;
     }
 
@@ -1548,39 +1679,14 @@ egis_etu905_open (FpDevice *device)
 }
 
 static void
-egis_etu905_cancel (FpDevice *device)
-{
-  fp_dbg ("Cancel");
-  FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
-
-  g_cancellable_cancel (self->interrupt_cancellable);
-  g_clear_object (&self->interrupt_cancellable);
-  self->interrupt_cancellable = g_cancellable_new ();
-}
-
-static void
-egis_etu905_suspend (FpDevice *device)
-{
-  fp_dbg ("Suspend");
-
-  egis_etu905_cancel (device);
-  g_cancellable_cancel (fpi_device_get_cancellable (device));
-  fpi_device_suspend_complete (device, NULL);
-}
-
-static void
 egis_etu905_close (FpDevice *device)
 {
+  g_autoptr(GError) error = NULL;
   fp_dbg ("Closing device");
-  FpiDeviceEgisEtu905 *self = FPI_DEVICE_EGIS_ETU905 (device);
-  GError *error = NULL;
-
-  egis_etu905_cancel (device);
-  g_clear_object (&self->interrupt_cancellable);
 
   g_usb_device_release_interface (fpi_device_get_usb_device (device),
                                   0, 0, &error);
-  fpi_device_close_complete (device, error);
+  fpi_device_close_complete (device, g_steal_pointer (&error));
 }
 
 static void
@@ -1605,8 +1711,6 @@ fpi_device_egis_etu905_class_init (FpiDeviceEgisEtu905Class *klass)
 
   dev_class->probe = egis_etu905_probe;
   dev_class->open = egis_etu905_open;
-  dev_class->cancel = egis_etu905_cancel;
-  dev_class->suspend = egis_etu905_suspend;
   dev_class->close = egis_etu905_close;
   dev_class->identify = egis_etu905_identify_verify;
   dev_class->verify = egis_etu905_identify_verify;

@@ -1,4 +1,4 @@
-libfprint (1:1.94.7+tod1-0ubuntu5~24.04.8) UNRELEASED; urgency=medium
+libfprint (1:1.94.7+tod1-0ubuntu5~24.04.8) noble; urgency=medium
 
   * d/p/fpi-bytes-{writer,reader}: backport fixes needed by egis_etu905 driver
     (LP: #2148374)
@@ -7,7 +7,7 @@ libfprint (1:1.94.7+tod1-0ubuntu5~24.04.8) UNRELEASED; urgency=medium
   * d/p/goodixmoc: Fix inconsistent enrollment progress when swiping quickly
     (LP: #2155847)
 
- -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Wed, 01 Jul 2026 04:21:29 +0200
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Wed, 01 Jul 2026 13:00:19 +0200
 
 libfprint (1:1.94.7+tod1-0ubuntu5~24.04.7) noble; urgency=medium
 

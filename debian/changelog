@@ -1,3 +1,14 @@
+libfprint (1:1.94.7+tod1-0ubuntu5~24.04.9) UNRELEASED; urgency=medium
+
+  * Backport upstream fix for UPEK TouchStrip verify (LP: #2145103).
+    - debian/patches/upekts-fix-verify.patch: cherry-pick upstream commit
+      cdc22b45 (MR !415, released in libfprint 1.94.9) fixing two defects
+      in drivers/upekts.c: wrong buffer passed to the cmd28 transfer, and
+      inverted error check in do_verify_stop. Fingerprint verify now
+      works on UPEK TouchStrip (USB 0483:2016) on Ubuntu 24.04.
+
+ -- Laroy <1380666@gmail.com>  Sun, 12 Jul 2026 18:21:18 +0200
+
 libfprint (1:1.94.7+tod1-0ubuntu5~24.04.8) noble; urgency=medium
 
   * d/p/fpi-bytes-{writer,reader}: backport fixes needed by egis_etu905 driver

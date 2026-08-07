@@ -215,7 +215,7 @@ elanmoc2_cmd_transceive (FpDevice          *device,
                          const Elanmoc2Cmd *cmd,
                          GByteArray        *buffer_out)
 {
-  elanmoc2_cmd_transceive_full (device, cmd, buffer_out, TRUE);
+  elanmoc2_cmd_transceive_full (device, cmd, buffer_out, FALSE);
 }
 
 static GByteArray *

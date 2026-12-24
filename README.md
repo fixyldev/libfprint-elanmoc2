@@ -30,7 +30,8 @@ sudo apt policy libfprint-2-2 libfprint-2-tod1
 
 ```sh
 mkdir build-patch && cd build-patch \
-  && git clone https://github.com/fixyldev/libfprint-elanmoc2.git -b noble-elanmoc2-patch
+  && git clone https://github.com/fixyldev/libfprint-elanmoc2.git -b noble-elanmoc2-patch \
+  && cd libfprint-elanmoc2
 ```
 
 ### 2. Install build dependencies

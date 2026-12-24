@@ -20,7 +20,7 @@ sudo apt policy libfprint-2-2 libfprint-2-tod1
 
 ## Branches
 
-- `noble` contains the original unpatched verison of libfprint for Ubuntu Noble Numbat
+- `noble` contains the original unpatched version of libfprint for Ubuntu Noble Numbat
 - `noble-elanmoc2-patch` contains the patched version of libfprint for Ubuntu Noble Numbat
 - `upstream-elanmoc2-patch` contains a patched non-Ubuntu version of libfprint
 
